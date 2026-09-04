@@ -1,0 +1,118 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { mainNav } from '../i18n/nav';
+import { defaultLocale } from '../i18n/config';
+import { useTranslations } from '../i18n/utils';
+import { listPosts, listUpcomingEvents } from '../lib/content';
+
+const t = useTranslations(defaultLocale);
+const donate = mainNav.find((i) => i.key === 'nav.donate');
+
+const [posts, events] = await Promise.all([
+  listPosts(),
+  listUpcomingEvents(),
+]);
+const latestPosts = posts.slice(0, 3);
+const nextEvents = events.slice(0, 3);
+
+const dateFmt = new Intl.DateTimeFormat('en-US', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+});
+---
+
+<BaseLayout title={t('site.name')} description={t('site.tagline')}>
+  <section class="hero">
+    <h1>{t('site.name')}</h1>
+    <p class="hero__tagline">{t('site.tagline')}</p>
+    <p class="hero__actions">
+      <a class="button" href="/get-involved">{t('nav.getInvolved')}</a>
+      {
+        donate && (
+          <a
+            class="button button--accent"
+            href={donate.path}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t('nav.donate')}
+          </a>
+        )
+      }
+    </p>
+  </section>
+
+  <section aria-labelledby="events-heading">
+    <h2 id="events-heading">{t('nav.events')}</h2>
+    {
+      nextEvents.length === 0 ? (
+        <p>{t('events.empty')}</p>
+      ) : (
+        <ul role="list" class="card-list">
+          {nextEvents.map((e) => (
+            <li>
+              <h3>{e.entry.title}</h3>
+              <p>
+                <time datetime={e.entry.startDateTime}>
+                  {dateFmt.format(new Date(e.entry.startDateTime))}
+                </time>
+                {e.entry.locationName ? ` · ${e.entry.locationName}` : ''}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+    <p><a href="/events">{t('action.viewAll')} →</a></p>
+  </section>
+
+  <section aria-labelledby="news-heading">
+    <h2 id="news-heading">{t('nav.news')}</h2>
+    {
+      latestPosts.length === 0 ? (
+        <p>{t('news.empty')}</p>
+      ) : (
+        <ul role="list" class="card-list">
+          {latestPosts.map((p) => (
+            <li>
+              <h3>{p.entry.title}</h3>
+              <p>{p.entry.summary}</p>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+    <p><a href="/news">{t('action.viewAll')} →</a></p>
+  </section>
+</BaseLayout>
+
+<style>
+  .hero {
+    padding-block: var(--space-lg) var(--space-2xl);
+  }
+  .hero__tagline {
+    font-size: var(--step-1);
+    color: var(--color-muted);
+  }
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+    margin-top: var(--space-lg);
+  }
+
+  .card-list {
+    display: grid;
+    gap: var(--space-lg);
+    padding: 0;
+  }
+  .card-list h3 {
+    margin-block: 0 var(--space-2xs);
+  }
+
+  @media (min-width: 48em) {
+    .card-list {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+</style>

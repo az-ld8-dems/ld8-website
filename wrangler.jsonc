@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "azld8dems",
+  "main": "@astrojs/cloudflare/entrypoints/server",
+  "compatibility_date": "2026-09-03",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true
+  }
+  // Secrets (KEYSTATIC_GITHUB_CLIENT_ID / _SECRET, KEYSTATIC_SECRET) are NOT set
+  // here. Local: put them in `.dev.vars`. Production: `npx wrangler secret put <KEY>`
+  // or the Cloudflare dashboard. PUBLIC_KEYSTATIC_GITHUB_APP_SLUG is build-time
+  // (read from `.env`) so it does not need to be a Worker var.
+}

@@ -1,0 +1,51 @@
+import type { Locale } from './config';
+
+/**
+ * All user-facing chrome strings (nav, buttons, footer, form labels).
+ * Page/collection *content* lives in Keystatic — this file is only the
+ * scaffolding around it. Add a locale by adding a sibling key to `en`.
+ */
+export const ui = {
+  en: {
+    'site.name': 'Arizona LD8 Democrats',
+    'site.tagline': 'Legislative District 8 Democratic Committee',
+
+    'skip.toContent': 'Skip to main content',
+
+    'nav.primaryLabel': 'Primary',
+    'nav.home': 'Home',
+    'nav.about': 'About',
+    'nav.getInvolved': 'Get Involved',
+    'nav.events': 'Events',
+    'nav.votingInfo': 'Voting Info',
+    'nav.news': 'News',
+    'nav.contact': 'Contact',
+    'nav.donate': 'Donate',
+
+    'footer.contactHeading': 'Contact',
+    'footer.followHeading': 'Follow us',
+    'footer.rights': 'All rights reserved.',
+    'footer.disclaimer':
+      'Paid for by the Arizona LD8 Democratic Committee. Not authorized by any candidate or candidate’s committee.',
+
+    'action.readMore': 'Read more',
+    'action.viewAll': 'View all',
+    'action.rsvp': 'RSVP',
+    'action.backToNews': 'Back to News',
+
+    'contact.intro':
+      'Send us a message and a committee volunteer will follow up with you.',
+    'contact.name': 'Your name',
+    'contact.email': 'Email address',
+    'contact.message': 'Message',
+    'contact.send': 'Send message',
+    'contact.required': 'required',
+    'contact.emailHint': 'We’ll only use this to reply to you.',
+
+    'events.empty': 'No upcoming events are posted yet.',
+    'news.empty': 'No posts yet.',
+  },
+} as const satisfies Record<Locale, Record<string, string>>;
+
+/** Valid string keys — every locale must provide the full set (`satisfies` above). */
+export type UIKey = keyof (typeof ui)['en'];

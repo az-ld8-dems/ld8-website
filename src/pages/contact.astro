@@ -1,0 +1,97 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { defaultLocale } from '../i18n/config';
+import { useTranslations } from '../i18n/utils';
+
+const t = useTranslations(defaultLocale);
+---
+
+<BaseLayout
+  title={t('nav.contact')}
+  description="Get in touch with the Arizona LD8 Democratic Committee."
+  narrow
+>
+  <h1>{t('nav.contact')}</h1>
+  <p>{t('contact.intro')}</p>
+
+  {/*
+    TODO (deferred): POST handler at /api/contact as a Cloudflare Pages Function,
+    plus a Cloudflare Turnstile widget mounted where marked below. The markup here
+    is already wired for it: real <label for>, required fields, aria-describedby.
+  */}
+  <form class="contact-form" method="post" action="/api/contact">
+    <div class="field">
+      <label for="name">
+        {t('contact.name')}
+        <span class="field__req">({t('contact.required')})</span>
+      </label>
+      <input id="name" name="name" type="text" autocomplete="name" required />
+    </div>
+
+    <div class="field">
+      <label for="email">
+        {t('contact.email')}
+        <span class="field__req">({t('contact.required')})</span>
+      </label>
+      <input
+        id="email"
+        name="email"
+        type="email"
+        autocomplete="email"
+        required
+        aria-describedby="email-hint"
+      />
+      <p id="email-hint" class="field__hint">{t('contact.emailHint')}</p>
+    </div>
+
+    <div class="field">
+      <label for="message">
+        {t('contact.message')}
+        <span class="field__req">({t('contact.required')})</span>
+      </label>
+      <textarea id="message" name="message" rows="6" required></textarea>
+    </div>
+
+    {/* <div class="cf-turnstile" data-sitekey="…"></div> */}
+
+    <p>
+      <button class="button" type="submit">{t('contact.send')}</button>
+    </p>
+  </form>
+</BaseLayout>
+
+<style>
+  .contact-form {
+    display: grid;
+    gap: var(--space-lg);
+    max-width: var(--container-narrow);
+  }
+
+  .field {
+    display: grid;
+    gap: var(--space-2xs);
+  }
+  .field label {
+    font-weight: 600;
+  }
+  .field__req {
+    font-weight: 400;
+    color: var(--color-muted);
+  }
+  .field__hint {
+    margin: 0;
+    font-size: var(--step--1);
+    color: var(--color-muted);
+  }
+
+  .field input,
+  .field textarea {
+    padding: var(--space-xs) var(--space-sm);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-white);
+  }
+  .field textarea {
+    resize: vertical;
+  }
+</style>

@@ -1,0 +1,81 @@
+/* ==========================================================================
+   Design tokens — the whole design system lives here.
+   Contrast ratios noted against #ffffff; all body text combinations meet
+   WCAG 2.1 AA (>= 4.5:1 normal text, >= 3:1 large text & UI).
+   ========================================================================== */
+
+:root {
+  /* ---------- Color: primitives ---------- */
+  --color-white: #ffffff;
+
+  /* ---------- Color: brand ---------- */
+  --color-primary: #0b3d91; /* deep blue  — ~10.4:1 on white */
+  --color-primary-hover: #082c68; /*            — ~13.8:1 on white */
+  --color-accent: #b31942; /* flag red   — ~7.0:1 on white */
+  --color-accent-hover: #8a1234; /*            — ~9.7:1 on white */
+
+  /* ---------- Color: semantic ---------- */
+  --color-bg: var(--color-white);
+  --color-surface: #f4f6f9; /* subtle panel background */
+  --color-ink: #14181f; /* body text  — ~15.8:1 on white */
+  --color-muted: #4a5262; /* secondary  — ~7.4:1 on white */
+  --color-border: #d6dae1;
+  --color-link: var(--color-primary);
+  --color-link-hover: var(--color-primary-hover);
+  --color-focus: #0b3d91;
+  --color-on-dark: var(--color-white);
+
+  /* ---------- Spacing scale ---------- */
+  --space-3xs: 0.125rem;
+  --space-2xs: 0.25rem;
+  --space-xs: 0.5rem;
+  --space-sm: 0.75rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --space-2xl: 3rem;
+  --space-3xl: 4.5rem;
+
+  /* ---------- Typography ---------- */
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial,
+    sans-serif;
+  --font-serif: Georgia, 'Times New Roman', serif;
+  --line-tight: 1.2;
+  --line-body: 1.6;
+
+  /* modular scale ~1.25 */
+  --step--1: 0.8rem;
+  --step-0: 1rem;
+  --step-1: 1.25rem;
+  --step-2: 1.5rem;
+  --step-3: 1.875rem;
+  --step-4: 2.25rem;
+  --step-5: 2.75rem;
+
+  /* ---------- Layout ---------- */
+  --container-max: 72rem;
+  --container-narrow: 42rem;
+  --gutter: var(--space-md);
+  --radius: 6px;
+  --radius-lg: 12px;
+
+  /* ---------- Breakpoints (reference only) ----------
+     Custom properties do not work inside @media conditions, so these literal
+     values are repeated in media queries across the stylesheets. Keep in sync;
+     also exported from src/lib/breakpoints.ts.
+       sm  30em   480px
+       md  48em   768px
+       lg  64em  1024px
+       xl  80em  1280px
+  */
+}
+
+/* Scale a few things up past the `md` breakpoint. */
+@media (min-width: 48em) {
+  :root {
+    --gutter: var(--space-lg);
+    --step-3: 2.25rem;
+    --step-4: 3rem;
+    --step-5: 3.75rem;
+  }
+}

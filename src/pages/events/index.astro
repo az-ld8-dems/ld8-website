@@ -1,0 +1,85 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { defaultLocale } from '../../i18n/config';
+import { useTranslations } from '../../i18n/utils';
+import { listUpcomingEvents } from '../../lib/content';
+
+const t = useTranslations(defaultLocale);
+const events = await listUpcomingEvents();
+
+const dateFmt = new Intl.DateTimeFormat('en-US', {
+  dateStyle: 'full',
+  timeStyle: 'short',
+});
+
+const typeLabels: Record<string, string> = {
+  'monthly-meeting': 'Monthly meeting',
+  'candidate-event': 'Candidate event',
+  'volunteer-fair': 'Volunteer fair',
+  fundraiser: 'Fundraiser',
+  other: 'Event',
+};
+---
+
+<BaseLayout
+  title={t('nav.events')}
+  description="Monthly meetings, candidate events, and volunteer opportunities in Arizona Legislative District 8."
+>
+  <h1>{t('nav.events')}</h1>
+
+  {
+    events.length === 0 ? (
+      <p>{t('events.empty')}</p>
+    ) : (
+      <ul role="list" class="event-list">
+        {events.map((e) => (
+          <li class="event-list__item">
+            <p class="event-list__kind">
+              {typeLabels[e.entry.eventType] ?? typeLabels.other}
+            </p>
+            <h2 class="event-list__title">{e.entry.title}</h2>
+            <p class="event-list__meta">
+              <time datetime={e.entry.startDateTime}>
+                {dateFmt.format(new Date(e.entry.startDateTime))}
+              </time>
+              {e.entry.locationName && <><br />{e.entry.locationName}</>}
+            </p>
+            {e.entry.link && (
+              <p>
+                <a class="button button--ghost" href={e.entry.link}>
+                  {t('action.rsvp')}
+                </a>
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</BaseLayout>
+
+<style>
+  .event-list {
+    display: grid;
+    gap: var(--space-xl);
+    padding: 0;
+  }
+  .event-list__item {
+    padding-bottom: var(--space-xl);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .event-list__kind {
+    margin: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: var(--step--1);
+    font-weight: 700;
+    color: var(--color-accent);
+  }
+  .event-list__title {
+    margin-block: var(--space-2xs) var(--space-xs);
+  }
+  .event-list__meta {
+    color: var(--color-muted);
+  }
+</style>

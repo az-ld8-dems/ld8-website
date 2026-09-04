@@ -1,0 +1,61 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { defaultLocale } from '../../i18n/config';
+import { useTranslations } from '../../i18n/utils';
+import { listPosts } from '../../lib/content';
+
+const t = useTranslations(defaultLocale);
+const posts = await listPosts();
+
+const dateFmt = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' });
+---
+
+<BaseLayout
+  title={t('nav.news')}
+  description="News and announcements from the Arizona LD8 Democratic Committee."
+>
+  <h1>{t('nav.news')}</h1>
+
+  {
+    posts.length === 0 ? (
+      <p>
+        {t('news.empty')} Add one in the <a href="/keystatic">content admin</a>.
+      </p>
+    ) : (
+      <ul role="list" class="post-list">
+        {posts.map((p) => (
+          <li class="post-list__item">
+            <p class="post-list__date">
+              <time datetime={p.entry.publishDate}>
+                {dateFmt.format(new Date(p.entry.publishDate))}
+              </time>
+            </p>
+            {/* TODO: link to /news/[slug] once detail routes are built. */}
+            <h2 class="post-list__title">{p.entry.title}</h2>
+            <p>{p.entry.summary}</p>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</BaseLayout>
+
+<style>
+  .post-list {
+    display: grid;
+    gap: var(--space-xl);
+    padding: 0;
+  }
+  .post-list__item {
+    padding-bottom: var(--space-xl);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .post-list__date {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: var(--step--1);
+  }
+  .post-list__title {
+    margin-block: var(--space-2xs) var(--space-xs);
+  }
+</style>
