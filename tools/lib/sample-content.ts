@@ -121,7 +121,15 @@ export const sampleContent = {
       id: 'official-2',
       slug: 'sam-sample',
       status: 'published',
-      data: { title: 'Sam Sample', office: 'Sample Representative', sort_order: 20 },
+      // The sample precinct's congressional district (Alma, CD1: tools/lib/sample-geocoder.ts).
+      data: { title: 'Sam Sample', office: 'Sample U.S. Representative, CD1', congressional_district: 1, sort_order: 20 },
+    },
+    {
+      id: 'official-4',
+      slug: 'casey-sample',
+      status: 'published',
+      // Another district: the finder must not list them for the sample precinct.
+      data: { title: 'Casey Sample', office: 'Sample U.S. Representative, CD4', congressional_district: 4, sort_order: 30 },
     },
     {
       id: 'official-3',

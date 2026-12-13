@@ -170,13 +170,23 @@ try {
   await page.getByRole('link', { name: /Our elected officials/ }).click();
   await page.waitForURL('**/officials');
   const names = await page.getByRole('main').getByRole('heading', { level: 2 }).allTextContents();
-  expect(where, names.join() === `${SAMPLE.official.title},Sam Sample`, `the officials are listed as ${names.join(', ')}`);
+  expect(where, names.join() === `${SAMPLE.official.title},Sam Sample,Casey Sample`, `the officials are listed as ${names.join(', ')}`);
+  expect(
+    where,
+    (await page.getByRole('link', { name: /Find your precinct/ }).getAttribute('href')) === '/find-your-precinct',
+    'no link to the finder',
+  );
   expect(
     where,
     (await page.getByRole('link', { name: new RegExp(`^Facebook ?: ${SAMPLE.official.title}$`) }).getAttribute('href')) ===
       'https://example.org/pat-facebook',
     'the Facebook link is wrong',
   );
+
+  where = 'voting info';
+  await page.goto(`${base}/voting-info`);
+  await page.getByRole('link', { name: 'Find Your Precinct' }).click();
+  await page.waitForURL('**/find-your-precinct');
 
   where = 'events';
   await page.goto(`${base}/events`);
@@ -253,6 +263,11 @@ try {
   expect(where, found.heading === `Your precinct: ${GEOCODER.precinctName}`, `the heading is "${found.heading}"`);
   expect(where, found.text.includes(GEOCODER.matched), 'the matched address is not shown');
   expect(where, await page.getByRole('link', { name: 'Become a PC' }).isVisible(), 'no Become a PC link');
+  // The sample precinct is in CD1 (sample-content.ts): its representative is listed, CD4's is not, and everyone for all of LD8 is.
+  const reps = await page.locator('.finder-officials li:visible a').allTextContents();
+  expect(where, reps.join() === `${SAMPLE.official.title},Sam Sample`, `the representatives are ${reps.join(', ')}`);
+  const samLink = await page.getByRole('link', { name: 'Sam Sample' }).getAttribute('href');
+  expect(where, samLink === '/officials#sam-sample', `the representative links to ${samLink}`);
   expect(where, (await page.getByLabel('Your home address').inputValue()) === GEOCODER.inLd8, 'the form does not keep the address');
   await check(page, where);
   where = 'finder: outside LD8';
@@ -329,6 +344,18 @@ try {
   await mapPage.waitForTimeout(500);
   expect(where, (await heading()) === `Precinct: ${listed}`, `the heading is "${await heading()}", expected ${listed}`);
   expect(where, mapPage.url() === before, 'picking from the list reloaded the page');
+  // The template lists every official; the script keeps the U.S. Representative for this precinct's district only.
+  const districts = await mapPage.locator('#finder-result').evaluate((r) => ({
+    cd: r.querySelector('[data-field="cd"]')?.textContent?.trim(),
+    shown: [...r.querySelectorAll<HTMLLIElement>('.finder-officials li[data-cd]')].filter((li) => !li.hidden).map((li) => li.dataset.cd),
+    hidden: [...r.querySelectorAll<HTMLLIElement>('.finder-officials li[data-cd]')].filter((li) => li.hidden).map((li) => li.dataset.cd),
+    all: [...r.querySelectorAll<HTMLLIElement>('.finder-officials li:not([data-cd])')].filter((li) => !li.hidden).length,
+  }));
+  expect(
+    where,
+    districts.shown.every((cd) => cd === districts.cd) && districts.hidden.every((cd) => cd !== districts.cd) && districts.all === 1,
+    `CD${districts.cd}: representatives shown for ${districts.shown.join(', ')}, hidden for ${districts.hidden.join(', ')}, ${districts.all} for all of LD8`,
+  );
   where = 'finder map: my location';
   sent.length = 0;
   await mapPage.getByRole('button', { name: 'Use my location' }).click();
@@ -337,6 +364,8 @@ try {
   });
   expect(where, (await heading()) === `Your precinct: ${GEOCODER.precinctName}`, `the heading is "${await heading()}"`);
   expect(where, await mapPage.getByText('Found from your device’s location').isVisible(), 'no note that the location is approximate');
+  const mine = await mapPage.locator('.finder-officials li:visible a').allTextContents();
+  expect(where, mine.join() === `${SAMPLE.official.title},Sam Sample`, `the representatives are ${mine.join(', ')}`);
   expect(where, (await mapPage.evaluate(() => document.activeElement?.id)) === 'result-title', 'focus did not move to the answer');
   const coordinate = String(GEOCODER.point.latitude).slice(0, 6);
   const leaked = sent.filter((line) => line.includes(coordinate) || line.includes(GEOCODER.precinctName));
