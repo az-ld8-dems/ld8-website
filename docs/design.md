@@ -55,6 +55,8 @@ Paragraphs and lists stay at 68ch.
 
 ## What differs from the design system, on purpose
 
+- The header is sticky from 768px up only. On a phone the nav wraps to three rows (the design system wraps rather than hiding links
+  behind a menu), and a sticky header that tall would cover a third of the screen.
 - No language link in the header: the site is English only for now (`src/i18n/config.ts`). It goes in when Spanish does.
 - No Spotlight or sun motif yet: no page has a feature to spotlight. Use `deep` and `sun` as the design system says when one does.
 - The footer has no "affiliated parties" column yet; add it when the committee confirms which links to list.

@@ -21,7 +21,7 @@ const size = fileSize(d.pdf?.size);
 
 <BaseLayout title={d.title} description={d.excerpt} narrow>
   <article>
-    <p class="doc__category">{documentCategoryLabels[d.category ?? 'other']}</p>
+    <p class="kicker">{documentCategoryLabels[d.category ?? 'other']}</p>
     <h1>{d.title}</h1>
     {d.document_date && <p class="doc__date">{formatDate(d.document_date)}</p>}
 
@@ -49,15 +49,7 @@ const size = fileSize(d.pdf?.size);
 </BaseLayout>
 
 <style>
-  .doc__category {
-    margin: 0;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    font-size: var(--step--1);
-    font-weight: 700;
-    color: var(--color-accent);
-  }
   .doc__date {
-    color: var(--color-muted);
+    color: var(--muted);
   }
 </style>
