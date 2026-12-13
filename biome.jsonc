@@ -1,9 +1,19 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   // Same settings as the cure tracker's. Default lint rules; `npm run check` fails on warnings.
+  // Generated files are left out: package-lock.json, emdash-env.d.ts, and the precinct shapes (tools/fetch-precincts.ts).
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "includes": ["**/*.ts", "**/*.mjs", "**/*.json", "**/*.jsonc", "**/*.css", "!package-lock.json", "!emdash-env.d.ts"]
+    "includes": [
+      "**/*.ts",
+      "**/*.mjs",
+      "**/*.json",
+      "**/*.jsonc",
+      "**/*.css",
+      "!package-lock.json",
+      "!emdash-env.d.ts",
+      "!src/data/precincts.json"
+    ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 140 },
   "javascript": { "formatter": { "quoteStyle": "single" } },
