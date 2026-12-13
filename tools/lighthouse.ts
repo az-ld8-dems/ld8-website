@@ -28,6 +28,7 @@ const pages: { path: string; loosened?: Loosened }[] = [
   { path: `/news/${SAMPLE.post.slug}` },
   { path: '/events' },
   { path: `/events/${SAMPLE.event.slug}` },
+  { path: '/officials' },
   { path: '/documents' },
   { path: `/documents/${SAMPLE.document.slug}` },
   { path: '/contact' },

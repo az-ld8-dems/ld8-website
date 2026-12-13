@@ -10,4 +10,6 @@ const t = useTranslations(defaultLocale);
   slug="about"
   fallbackTitle={t('nav.about')}
   fallbackDescription="Who we are: the Arizona Legislative District 8 Democratic Committee."
-/>
+>
+  <p slot="after"><a href="/officials">{t('about.officials')} →</a></p>
+</CmsPage>

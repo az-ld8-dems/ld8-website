@@ -35,6 +35,7 @@ export const SAMPLE = {
   document: { slug: 'sample-bylaws', title: 'Sample bylaws' },
   page: { slug: 'sample-resources', title: 'Sample resources' },
   about: { title: 'About the sample committee' },
+  official: { title: 'Pat Example', office: 'Sample State Senator' },
 };
 
 export const sampleContent = {
@@ -98,6 +99,35 @@ export const sampleContent = {
         },
         content: text('## Article I. Name', 'The name of this made-up organization.', '## Article II. Purpose', 'Its made-up purpose.'),
       },
+    },
+  ],
+  officials: [
+    {
+      id: 'official-1',
+      slug: 'pat-example',
+      status: 'published',
+      data: {
+        title: SAMPLE.official.title,
+        office: SAMPLE.official.office,
+        sort_order: 10,
+        links: [
+          { label: 'Website', url: 'https://example.org/pat' },
+          { label: 'Facebook', url: 'https://example.org/pat-facebook' },
+        ],
+        content: text('A made-up bio.'),
+      },
+    },
+    {
+      id: 'official-2',
+      slug: 'sam-sample',
+      status: 'published',
+      data: { title: 'Sam Sample', office: 'Sample Representative', sort_order: 20 },
+    },
+    {
+      id: 'official-3',
+      slug: 'hidden-official',
+      status: 'draft',
+      data: { title: 'Draft official that must not show', office: 'Hidden', sort_order: 5 },
     },
   ],
   pages: [

@@ -54,10 +54,11 @@ types). To start over, stop the dev server and delete `.wrangler/state/`.
 | `npm run preview` | Build, then serve on the real Workers runtime |
 | `npm run deploy`  | Build, then `wrangler deploy`                 |
 | `npm run typecheck` | `astro check` for the site, `tsc` for `tools/` |
-| `npm test`        | Unit tests: date formatting, PDF links, the calendar feed (recurring, moved and cancelled events), the EmDash seed, Lighthouse budget rules |
+| `npm test`        | Unit tests: date formatting, PDF links, the calendar feed (recurring, moved and cancelled events), the EmDash seed, the content files, Lighthouse budget rules |
 | `npm run check`   | Biome lint + format (warnings fail); `npm run fix` applies safe fixes |
 | `npm run smoke`   | Playwright through every page with axe, light/dark, phone/desktop (`SMOKE_BROWSER=firefox\|webkit` for the others) |
 | `npm run lighthouse` | Lighthouse budgets on every kind of page, phone and desktop |
+| `npm run content:load -- --url …` | Loads [`content/`](content/) into an EmDash site ([below](#loading-the-starting-content)) |
 
 `smoke` and `lighthouse` run the production build: `npm run build` first, and
 `npx playwright install chromium` once. They start the built Worker locally
@@ -79,7 +80,7 @@ matches. CI checks that the seed applies to an empty database.
 | `posts`     | `/news/{slug}`      | title, summary, hero image, body                                       |
 | `events`    | `/events/{slug}`    | title, type, starts/ends (Arizona time), location, address, link, description |
 | `documents` | `/documents/{slug}` | title, category, date, summary, **PDF**, text of the document          |
-| `officials` | (not routed yet)    | name, office, sort order, photo, links, bio                            |
+| `officials` | listed on `/officials` | name, office, sort order, photo (not shown yet), links, bio         |
 | `pages`     | `/{slug}`           | title, description, body                                               |
 
 - **Documents** are shown as an HTML page (readable on a phone, by a screen
@@ -100,7 +101,36 @@ matches. CI checks that the seed applies to an empty database.
 - Add alt text to every image in the media library. EmDash can't make it
   required the way Keystatic did, so this is up to editors.
 
+## Loading the starting content
+
+The pages, officials and documents carried over from the old site are files in
+[`content/`](content/), one per entry: a short front matter block, then the body
+in Markdown, which EmDash turns into rich text. Documents name their PDF on the
+old site (`pdf:`); the loader downloads each one once (into `.cache/`) and
+uploads it to the media library. What was kept, changed and dropped, and why, is
+in [`docs/content-inventory.md`](docs/content-inventory.md).
+
+From your own terminal:
+
+```bash
+npx emdash login --url https://azld8cures.com
+npm run content:load -- --url https://azld8cures.com --dry-run
+npm run content:load -- --url https://azld8cures.com
+```
+
+`login` signs you in with your passkey in the browser and keeps the session for
+the CLI. The loader creates the entries that don't exist yet and skips the ones
+that do, so it never overwrites edits made in the admin; `--update` overwrites
+them with the files (`--only pages/about` limits it to one entry). Entries
+marked `draft: true` arrive unpublished, for someone to check and publish in the
+admin. After the first load, the admin is where content is edited; the files
+are only the starting point.
+
 ## Importing the old WordPress site
+
+This imports everything as it was. We used the loader above instead, to
+reorganize the content; the import remains an option for a site that wants a
+copy.
 
 1. On the old site: **Tools → Export → All content**, download the `.xml`.
 2. In the admin: **Import → WordPress**, upload it, review the mapping
@@ -210,6 +240,6 @@ turn on EmDash's i18n for that locale. English URLs don't change.
 - Precinct finder map (every LD8 precinct outlined; find yours by address)
 - Mailchimp newsletter signup (needs an API key from the Mailchimp admin)
 - Contact form backend: an Astro API route + Cloudflare Turnstile
-- Officials directory page
+- Officials' photos on `/officials`
 - `public/_headers` with CSP / `X-Frame-Options` / etc.
 - A broken-link check

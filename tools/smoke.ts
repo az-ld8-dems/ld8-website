@@ -35,6 +35,7 @@ const ignored = new Map<string, number>();
 const pages: { path: string; shows: string; status?: number }[] = [
   { path: '/', shows: CALENDAR.happyHour },
   { path: '/about', shows: SAMPLE.about.title },
+  { path: '/officials', shows: SAMPLE.official.office },
   { path: '/get-involved', shows: 'Get Involved' },
   { path: '/voting-info', shows: 'Voting Info' },
   { path: '/news', shows: SAMPLE.post.title },
@@ -155,6 +156,19 @@ try {
   expect(where, await page.getByRole('heading', { name: 'What happened' }).isVisible(), 'the post body has no heading');
   const draft = await page.request.get(`${base}/news/sample-draft`);
   expect(where, draft.status() === 404, `a draft post answers ${draft.status()}, not 404`);
+
+  where = 'officials';
+  await page.goto(`${base}/about`);
+  await page.getByRole('link', { name: /Our elected officials/ }).click();
+  await page.waitForURL('**/officials');
+  const names = await page.getByRole('main').getByRole('heading', { level: 2 }).allTextContents();
+  expect(where, names.join() === `${SAMPLE.official.title},Sam Sample`, `the officials are listed as ${names.join(', ')}`);
+  expect(
+    where,
+    (await page.getByRole('link', { name: new RegExp(`^Facebook ?: ${SAMPLE.official.title}$`) }).getAttribute('href')) ===
+      'https://example.org/pat-facebook',
+    'the Facebook link is wrong',
+  );
 
   where = 'events';
   await page.goto(`${base}/events`);

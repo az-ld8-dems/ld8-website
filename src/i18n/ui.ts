@@ -56,6 +56,11 @@ export const ui = {
     'events.where': 'Where',
 
     'documents.empty': 'No documents are posted yet.',
+    'officials.title': 'Our Elected Officials',
+    'officials.intro': 'The Democrats who represent Legislative District 8, from the Arizona Legislature to Congress.',
+    'officials.findYours': 'Find everyone who represents your address',
+    'officials.empty': 'No officials are listed yet.',
+    'about.officials': 'Our elected officials',
     'documents.downloadPdf': 'Download PDF',
     'documents.pdfOnly': 'This document is available as a PDF.',
     'news.empty': 'No posts yet.',
