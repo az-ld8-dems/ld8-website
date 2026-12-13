@@ -10,6 +10,7 @@ import { chromiumQuirks } from './lib/chromium-quirks.ts';
 import { firefoxQuirks } from './lib/firefox-quirks.ts';
 import { CALENDAR } from './lib/sample-calendar.ts';
 import { SAMPLE } from './lib/sample-content.ts';
+import { GEOCODER } from './lib/sample-geocoder.ts';
 import { startTestServer } from './lib/test-server.ts';
 import { webkitQuirks } from './lib/webkit-quirks.ts';
 
@@ -46,6 +47,7 @@ const pages: { path: string; shows: string; status?: number }[] = [
   { path: `/documents/${SAMPLE.document.slug}`, shows: 'Article I. Name' },
   { path: `/${SAMPLE.page.slug}`, shows: 'Made-up resources.' },
   { path: '/contact', shows: 'Send message' },
+  { path: '/find-your-precinct', shows: 'Find my precinct' },
   { path: '/no-such-page', shows: 'Page not found', status: 404 },
 ];
 
@@ -224,6 +226,54 @@ try {
   const pdfButton = page.getByRole('link', { name: /Download PDF/ });
   expect(where, (await pdfButton.textContent())?.includes('120.6 KB') === true, 'the PDF button does not show the size');
   expect(where, (await pdfButton.getAttribute('download')) !== null, 'the PDF link is not a download');
+
+  // The precinct finder: one made-up address for each answer (tools/lib/sample-geocoder.ts). The page is a plain form posted to the
+  // server, so the address must never reach the URL, and no answer may be cached.
+  const find = async (address: string) => {
+    await page.goto(`${base}/find-your-precinct`);
+    await page.getByLabel('Your home address').fill(address);
+    const [res] = await Promise.all([
+      page.waitForResponse((r) => r.request().method() === 'POST'),
+      page.getByRole('button', { name: 'Find my precinct' }).click(),
+    ]);
+    await page.waitForLoadState();
+    expect(where, !page.url().includes('Sample') && !page.url().includes('?'), `the address reached the URL: ${page.url()}`);
+    expect(where, res.headers()['cache-control'] === 'no-store', `an answer is cached: ${res.headers()['cache-control']}`);
+    const result = page.locator('section[aria-labelledby="result-title"]');
+    return { heading: (await page.locator('#result-title').textContent())?.trim() ?? '', text: (await result.textContent()) ?? '' };
+  };
+  where = 'finder: in LD8';
+  let found = await find(GEOCODER.inLd8);
+  expect(where, found.heading === `Your precinct: ${GEOCODER.precinctName}`, `the heading is "${found.heading}"`);
+  expect(where, found.text.includes(GEOCODER.matched), 'the matched address is not shown');
+  expect(where, await page.getByRole('link', { name: 'Become a PC' }).isVisible(), 'no Become a PC link');
+  expect(where, (await page.getByLabel('Your home address').inputValue()) === GEOCODER.inLd8, 'the form does not keep the address');
+  await check(page, where);
+  where = 'finder: outside LD8';
+  found = await find(GEOCODER.outside);
+  expect(where, found.heading === 'This address is outside LD8', `the heading is "${found.heading}"`);
+  expect(
+    where,
+    /Legislative district\s*7/.test(found.text) && /Congressional district\s*2/.test(found.text),
+    'the districts are not shown',
+  );
+  await check(page, where);
+  where = 'finder: two places';
+  found = await find(GEOCODER.twoPlaces);
+  expect(where, found.heading === 'Which of these is your address?', `the heading is "${found.heading}"`);
+  await check(page, where);
+  await Promise.all([page.waitForURL('**/find-your-precinct'), page.getByRole('button', { name: GEOCODER.twoPlacesLd8 }).click()]);
+  await page.waitForLoadState();
+  const picked = (await page.locator('#result-title').textContent())?.trim();
+  expect(where, picked === `Your precinct: ${GEOCODER.precinctName}`, `after picking, the heading is "${picked}"`);
+  expect(where, !page.url().includes('SAMPLE') && !page.url().includes('?'), `the picked address reached the URL: ${page.url()}`);
+  where = 'finder: no match';
+  found = await find(GEOCODER.nowhere);
+  expect(where, found.heading === 'We couldn’t find that address', `the heading is "${found.heading}"`);
+  where = 'finder: geocoder down';
+  found = await find(GEOCODER.broken);
+  expect(where, found.heading === 'The address lookup isn’t answering', `the heading is "${found.heading}"`);
+  await check(page, where);
 
   await ctx.close();
 } finally {

@@ -4,5 +4,7 @@ declare module 'cloudflare:workers' {
   export const env: {
     /** Overrides the calendar feed address (the smoke test points it at a local file). */
     CALENDAR_FEED_URL?: string;
+    /** Overrides the Census geocoder's address (the smoke test points it at a made-up one). */
+    GEOCODER_URL?: string;
   };
 }

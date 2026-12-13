@@ -54,7 +54,7 @@ types). To start over, stop the dev server and delete `.wrangler/state/`.
 | `npm run preview` | Build, then serve on the real Workers runtime |
 | `npm run deploy`  | Build, then `wrangler deploy`                 |
 | `npm run typecheck` | `astro check` for the site, `tsc` for `tools/` |
-| `npm test`        | Unit tests: date formatting, PDF links, the calendar feed (recurring, moved and cancelled events), the precinct lookup and its data, the EmDash seed, the content files, Lighthouse budget rules |
+| `npm test`        | Unit tests: date formatting, PDF links, the calendar feed (recurring, moved and cancelled events), the precinct lookup and its data, the address lookup, the EmDash seed, the content files, Lighthouse budget rules |
 | `npm run check`   | Biome lint + format (warnings fail); `npm run fix` applies safe fixes |
 | `npm run smoke`   | Playwright through every page with axe, light/dark, phone/desktop (`SMOKE_BROWSER=firefox\|webkit` for the others) |
 | `npm run lighthouse` | Lighthouse budgets on every kind of page, phone and desktop |
@@ -101,9 +101,19 @@ matches. CI checks that the seed applies to an empty database.
 - Add alt text to every image in the media library. EmDash can't make it
   required the way Keystatic did, so this is up to editors.
 
-## Precinct data
+## Precinct finder
 
-The precinct finder (in progress) uses [`src/data/precincts.json`](src/data/precincts.json): LD8's 58 precincts as
+[`/find-your-precinct`](src/pages/find-your-precinct.astro) takes a home address and shows its precinct and districts, or
+says it's outside LD8 (with its LD and CD). It's a plain form the server answers, so it works without JavaScript; the map
+comes next. The address goes in the request body, never the URL; the server sends it to the U.S. Census Bureau's free
+geocoder ([`src/lib/geocode.ts`](src/lib/geocode.ts)), and nothing stores or logs it. Answers are sent `Cache-Control: no-store`.
+The Census's legislative district decides whether an address is in LD8 (it knows which side of a boundary street an address
+is on); the precinct comes from the County's shapes. The smoke test and Lighthouse use a made-up geocoder
+([`tools/lib/sample-geocoder.ts`](tools/lib/sample-geocoder.ts)), never the Census.
+
+### Precinct data
+
+The finder uses [`src/data/precincts.json`](src/data/precincts.json): LD8's 58 precincts as
 Maricopa County draws them from January 2, 2026, each with its congressional and supervisor district, and LD8's outline.
 57 have voters; "NVP 21" is land no one lives on. [`tools/fetch-precincts.ts`](tools/fetch-precincts.ts) builds it from
 the County's precinct shapes and district fields, cross-checked against the Census's district outlines; it stops if the
@@ -251,7 +261,7 @@ turn on EmDash's i18n for that locale. English URLs don't change.
 
 ## Not done yet
 
-- Precinct finder: the page and map (the data and lookup are in place)
+- Precinct finder: the map, the representatives for each district, and links to the finder from the other pages
 - Mailchimp newsletter signup (needs an API key from the Mailchimp admin)
 - Contact form backend: an Astro API route + Cloudflare Turnstile
 - Officials' photos on `/officials`

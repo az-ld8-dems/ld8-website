@@ -32,6 +32,7 @@ const pages: { path: string; loosened?: Loosened }[] = [
   { path: '/documents' },
   { path: `/documents/${SAMPLE.document.slug}` },
   { path: '/contact' },
+  { path: '/find-your-precinct' },
 ];
 
 const reportDir = process.argv[2];

@@ -1,7 +1,8 @@
 // Runs the production build (dist/, from `npm run build`) on the local Workers runtime with a database of its own, filled with the
 // site's seed and made-up content (sample-content.ts), for the smoke test and Lighthouse. Nothing touches .wrangler/ or Cloudflare.
 //
-// Events come from a made-up calendar feed (sample-calendar.ts) served on a local port: CALENDAR_FEED_URL points the site at it.
+// Events come from a made-up calendar feed (sample-calendar.ts), and addresses from a made-up geocoder (sample-geocoder.ts), both served
+// on a local port: CALENDAR_FEED_URL and GEOCODER_URL point the site at them.
 //
 // EmDash creates its tables on the first request, so the server is started once to make the database, stopped, seeded with the
 // `emdash seed` CLI (which writes the SQLite file the local D1 keeps), and started again.
@@ -16,6 +17,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { sampleCalendar } from './sample-calendar.ts';
 import { sampleContent } from './sample-content.ts';
+import { sampleGeocoder } from './sample-geocoder.ts';
 
 const root = new URL('../../', import.meta.url).pathname;
 const bin = (name: string) => join(root, 'node_modules', '.bin', name);
@@ -31,9 +33,9 @@ export async function startTestServer(): Promise<TestServer> {
   const state = await mkdtemp(join(tmpdir(), 'ld8-test-'));
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
-  const feed = await serveCalendar();
+  const feed = await serveFixtures();
   const envFile = join(state, 'test.env');
-  await writeFile(envFile, `CALENDAR_FEED_URL=${feed.url}\n`);
+  await writeFile(envFile, `CALENDAR_FEED_URL=${feed.url}/calendar.ics\nGEOCODER_URL=${feed.url}/geocoder\n`);
 
   let worker = startWorker(state, port, envFile);
   try {
@@ -132,8 +134,15 @@ async function seed(state: string): Promise<void> {
 }
 
 // The feed is built when asked for, so its dates are relative to the moment the page is rendered.
-async function serveCalendar(): Promise<{ url: string; close(): Promise<void> }> {
-  const server = createHttpServer((_req, res) => {
+async function serveFixtures(): Promise<{ url: string; close(): Promise<void> }> {
+  const server = createHttpServer((req, res) => {
+    const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+    if (url.pathname === '/geocoder') {
+      const { status, body } = sampleGeocoder(url);
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(body));
+      return;
+    }
     res.writeHead(200, { 'content-type': 'text/calendar; charset=utf-8' });
     res.end(sampleCalendar(new Date()));
   });
@@ -142,9 +151,9 @@ async function serveCalendar(): Promise<{ url: string; close(): Promise<void> }>
     server.listen(0, '127.0.0.1', () => resolve());
   });
   const address = server.address();
-  if (typeof address !== 'object' || !address) throw new Error('the calendar server has no port');
+  if (typeof address !== 'object' || !address) throw new Error('the fixtures server has no port');
   return {
-    url: `http://127.0.0.1:${address.port}/calendar.ics`,
+    url: `http://127.0.0.1:${address.port}`,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
 }

@@ -1,0 +1,266 @@
+---
+/**
+ * The precinct finder, without the map: a plain form the server answers. The address arrives in the request body (never the URL, so
+ * it stays out of logs and history), is sent to the Census geocoder, and is never stored; the answer page isn't cached anywhere.
+ */
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { defaultLocale } from '../i18n/config';
+import { useTranslations } from '../i18n/utils';
+import { type Finding, findPrecinct } from '../lib/precinct-finder';
+
+const t = useTranslations(defaultLocale);
+
+// Neither the form nor an answer may be kept by a browser or a cache: an answer holds the visitor's address.
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+let typed = '';
+let finding: Finding | null = null;
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData().catch(() => null);
+  const value = form?.get('address');
+  typed = typeof value === 'string' ? value.slice(0, 200) : '';
+  finding = await findPrecinct(typed);
+}
+
+const BE_BALLOT_READY = 'https://recorder.maricopa.gov/beballotready/';
+const POLLING_PLACE = 'https://recorder.maricopa.gov/pollingplace';
+const AZ_DEMS = 'https://azdem.org/';
+---
+
+<BaseLayout title={t('finder.title')} description={t('finder.intro')} narrow>
+  <h1>{t('finder.title')}</h1>
+
+  {
+    finding && (
+      <section class="finder-result" aria-labelledby="result-title">
+        {finding.kind === 'precinct' && (
+          <>
+            <h2 id="result-title">
+              {t('finder.precinct')}: {finding.precinct.name}
+            </h2>
+            <p>
+              {t('finder.matched')} <strong>{finding.matched}</strong>. {t('finder.notYours')}
+            </p>
+            {!finding.precinct.voters && <p>{t('finder.noVoters')}</p>}
+            <dl class="finder-facts">
+              <div>
+                <dt>{t('finder.precinctNumber')}</dt>
+                <dd>{finding.precinct.number}</dd>
+              </div>
+              <div>
+                <dt>{t('finder.ld')}</dt>
+                <dd>8</dd>
+              </div>
+              <div>
+                <dt>{t('finder.cd')}</dt>
+                <dd>{finding.precinct.cd}</dd>
+              </div>
+            </dl>
+            <h3>{t('finder.representatives')}</h3>
+            <p>
+              <a href="/officials">{t('finder.seeOfficials')}</a>
+            </p>
+            <h3>{t('finder.pcTitle')}</h3>
+            <p>{t('finder.pcIntro')}</p>
+            <ul>
+              <li>
+                <a href="/become-a-pc">{t('finder.becomePc')}</a>
+              </li>
+              <li>
+                <a href="/contact">{t('finder.contactPc')}</a>
+              </li>
+            </ul>
+            <p>
+              <a href={POLLING_PLACE}>{t('finder.votingPlace')}</a>
+            </p>
+          </>
+        )}
+        {finding.kind === 'outside' && (
+          <>
+            <h2 id="result-title">{t('finder.outsideTitle')}</h2>
+            <p>
+              {t('finder.matched')} <strong>{finding.matched}</strong>. {t('finder.notYours')}
+            </p>
+            {(finding.ld !== null || finding.cd !== null) && (
+              <dl class="finder-facts">
+                {finding.ld !== null && (
+                  <div>
+                    <dt>{t('finder.ld')}</dt>
+                    <dd>{finding.ld}</dd>
+                  </div>
+                )}
+                {finding.cd !== null && (
+                  <div>
+                    <dt>{t('finder.cd')}</dt>
+                    <dd>{finding.cd}</dd>
+                  </div>
+                )}
+              </dl>
+            )}
+            <p>
+              <a href={AZ_DEMS}>{t('finder.outsideMore')}</a>
+            </p>
+          </>
+        )}
+        {finding.kind === 'ld8' && (
+          <>
+            <h2 id="result-title">{t('finder.ld8NoPrecinctTitle')}</h2>
+            <p>
+              {t('finder.matched')} <strong>{finding.matched}</strong>.
+            </p>
+            <p>
+              {t('finder.ld8NoPrecinct')} <a href={BE_BALLOT_READY}>{t('finder.countyLookup')}</a>
+            </p>
+          </>
+        )}
+        {finding.kind === 'not-arizona' && (
+          <>
+            <h2 id="result-title">{t('finder.notArizonaTitle')}</h2>
+            <p>
+              {t('finder.matched')} <strong>{finding.matched}</strong>. {t('finder.notArizona')}
+            </p>
+          </>
+        )}
+        {finding.kind === 'choose' && (
+          <>
+            <h2 id="result-title">{t('finder.chooseTitle')}</h2>
+            <p>{t('finder.choose')}</p>
+            {/* Each choice is a button that sends that address, so picking one is a new search: no JavaScript needed. */}
+            <form class="finder-choices" method="post" action="/find-your-precinct" aria-labelledby="result-title">
+              <ul>
+                {finding.choices.map((choice) => (
+                  <li>
+                    <button class="button button--ghost" type="submit" name="address" value={choice}>
+                      {choice}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </form>
+            <p>{finding.more ? t('finder.chooseMore') : t('finder.chooseNone')}</p>
+          </>
+        )}
+        {finding.kind === 'not-found' && (
+          <>
+            <h2 id="result-title">{t('finder.notFoundTitle')}</h2>
+            <p>
+              {t('finder.notFound')} <a href={BE_BALLOT_READY}>{t('finder.countyLookup')}</a>
+            </p>
+          </>
+        )}
+        {finding.kind === 'error' && (
+          <>
+            <h2 id="result-title">{t('finder.errorTitle')}</h2>
+            <p>{t('finder.error')}</p>
+          </>
+        )}
+        {finding.kind === 'invalid' && (
+          <>
+            <h2 id="result-title">{t('finder.result')}</h2>
+            <p>{t('finder.invalid')}</p>
+          </>
+        )}
+      </section>
+    )
+  }
+
+  <p>{t('finder.intro')}</p>
+  <form class="finder-form" method="post" action="/find-your-precinct">
+    <div class="field">
+      <label for="address">{t('finder.address')}</label>
+      <input
+        id="address"
+        name="address"
+        type="text"
+        autocomplete="street-address"
+        required
+        maxlength="200"
+        value={typed}
+        aria-describedby="address-hint"
+      />
+      <p id="address-hint" class="field__hint">{t('finder.addressHint')}</p>
+    </div>
+    <p>
+      <button class="button" type="submit">{t('finder.search')}</button>
+    </p>
+  </form>
+
+  <aside class="finder-privacy" aria-labelledby="privacy-title">
+    <h2 id="privacy-title">{t('finder.privacyTitle')}</h2>
+    <ul>
+      <li>{t('finder.privacyKept')}</li>
+      <li>{t('finder.privacyCensus')}</li>
+      <li>{t('finder.privacyNothingElse')}</li>
+    </ul>
+  </aside>
+</BaseLayout>
+
+<style>
+  .finder-result {
+    margin-bottom: var(--space-xl);
+    padding: var(--space-md);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+  }
+  .finder-result > :first-child {
+    margin-top: 0;
+  }
+  .finder-choices ul {
+    display: grid;
+    gap: var(--space-xs);
+    margin: var(--space-sm) 0;
+    padding: 0;
+    list-style: none;
+  }
+  .finder-choices .button {
+    width: 100%;
+    border: 1px solid var(--color-border);
+    text-align: start;
+  }
+  .finder-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm) var(--space-xl);
+    margin: var(--space-md) 0;
+  }
+  .finder-facts dt {
+    color: var(--color-muted);
+    font-size: var(--step--1);
+  }
+  .finder-facts dd {
+    margin: 0;
+    font-size: var(--step-1);
+    font-weight: 600;
+  }
+
+  .finder-form {
+    display: grid;
+    gap: var(--space-sm);
+  }
+  .field {
+    display: grid;
+    gap: var(--space-2xs);
+  }
+  .field label {
+    font-weight: 600;
+  }
+  .field__hint {
+    margin: 0;
+    font-size: var(--step--1);
+    color: var(--color-muted);
+  }
+  .field input {
+    padding: var(--space-xs) var(--space-sm);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-white);
+  }
+
+  .finder-privacy {
+    margin-top: var(--space-xl);
+    font-size: var(--step--1);
+  }
+  .finder-privacy h2 {
+    font-size: var(--step-0);
+  }
+</style>
