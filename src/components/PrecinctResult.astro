@@ -7,15 +7,20 @@
 import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
 import type { Precinct } from '../lib/precincts';
+import { type Representative, represents } from '../lib/representatives';
 
 interface Props {
   /** Left out for the template. */
   precinct?: Pick<Precinct, 'name' | 'number' | 'cd' | 'voters'>;
   /** "Your precinct" for an address, "Precinct" for one picked from the list. */
   heading: string;
+  /** Every official. With a precinct, only the ones who represent it are listed; the template lists them all, each with its
+   * district, and the map's script hides the other districts'. */
+  officials: Representative[];
 }
 
-const { precinct, heading } = Astro.props;
+const { precinct, heading, officials } = Astro.props;
+const listed = precinct ? officials.filter((o) => represents(o, precinct.cd)) : officials;
 const t = useTranslations(defaultLocale);
 const POLLING_PLACE = 'https://recorder.maricopa.gov/pollingplace';
 ---
@@ -38,6 +43,19 @@ const POLLING_PLACE = 'https://recorder.maricopa.gov/pollingplace';
   </div>
 </dl>
 <h3>{t('finder.representatives')}</h3>
+{
+  listed.length > 0 ? (
+    <ul class="finder-officials" role="list" data-field="officials">
+      {listed.map((o) => (
+        <li data-cd={o.cd ?? undefined}>
+          <a href={`/officials#${o.slug}`}>{o.title}</a>
+          <span class="finder-officials__office">{o.office}</span>
+        </li>
+      ))}
+    </ul>
+  ) : null
+}
+<p data-field="no-officials" hidden={listed.length > 0}>{t('finder.representativesNone')}</p>
 <p>
   <a href="/officials">{t('finder.seeOfficials')}</a>
 </p>

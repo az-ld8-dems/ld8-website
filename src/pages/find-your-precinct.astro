@@ -11,6 +11,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
 import { type Finding, findPrecinct, precinctById, precinctList } from '../lib/precinct-finder';
+import { listRepresentatives } from '../lib/content';
 import { tilesReady } from '../lib/tiles';
 
 const t = useTranslations(defaultLocale);
@@ -31,7 +32,8 @@ if (Astro.request.method === 'POST') {
 // A precinct picked from the list.
 const picked = finding ? null : precinctById(Astro.url.searchParams.get('precinct'));
 // Whether the street map has been uploaded; without it the map draws the precincts on a plain background.
-const tiles = await tilesReady(env.MEDIA);
+// The officials list every answer's representatives; the template's list has them all, for the map's script to narrow down.
+const [tiles, officials] = await Promise.all([tilesReady(env.MEDIA), listRepresentatives()]);
 const shown = finding?.kind === 'precinct' ? finding.precinct : picked;
 
 const BE_BALLOT_READY = 'https://recorder.maricopa.gov/beballotready/';
@@ -50,13 +52,13 @@ const AZ_DEMS = 'https://azdem.org/';
     hidden={!finding && !picked}
   >
     {
-      picked && <PrecinctResult precinct={picked} heading={t('finder.precinctHeading')} />
+      picked && <PrecinctResult precinct={picked} heading={t('finder.precinctHeading')} officials={officials} />
     }
     {
       finding && (
       <>
         {finding.kind === 'precinct' && (
-          <PrecinctResult precinct={finding.precinct} heading={t('finder.precinct')}>
+          <PrecinctResult precinct={finding.precinct} heading={t('finder.precinct')} officials={officials}>
             <p>
               {t('finder.matched')} <strong>{finding.matched}</strong>. {t('finder.notYours')}
             </p>
@@ -154,7 +156,7 @@ const AZ_DEMS = 'https://azdem.org/';
 
   {/* What the map's script fills in: a precinct (picked on the map, or from the device's location), or a location outside LD8. */}
   <template id="precinct-template" data-picked={t('finder.precinctHeading')} data-yours={t('finder.precinct')}>
-    <PrecinctResult heading="">
+    <PrecinctResult heading="" officials={officials}>
       <p data-field="location-note" hidden>{t('finder.locationNote')}</p>
     </PrecinctResult>
   </template>
@@ -339,6 +341,22 @@ const AZ_DEMS = 'https://azdem.org/';
     border-radius: var(--radius-lg);
     background: var(--surface-raised);
     box-shadow: var(--shadow-card);
+  }
+  /* Who represents the precinct, in every kind of answer (PrecinctResult.astro). */
+  .finder-result :global(.finder-officials) {
+    display: grid;
+    gap: var(--space-xs);
+    margin: var(--space-sm) 0;
+    padding: 0;
+  }
+  .finder-result :global(.finder-officials > li[hidden]) {
+    display: none;
+  }
+  .finder-result :global(.finder-officials__office) {
+    display: block;
+    color: var(--muted);
+    font-size: var(--text-small);
+    line-height: var(--line-small);
   }
   /* The facts, in every kind of answer: the server's, and the ones the map's script fills in (PrecinctResult.astro). */
   .finder-result :global(.finder-facts) {

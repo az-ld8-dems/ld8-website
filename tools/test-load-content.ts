@@ -43,6 +43,12 @@ assert.equal('content' in doc.data, false);
 
 assert.throws(() => parseEntry('pages', 'x', 'no front matter'), /no front matter/);
 assert.throws(() => parseEntry('pages', 'x', '---\ntitle: X\nnot a field\n---\n'), /can't read/);
+assert.equal(
+  parseEntry('officials', 'x', '---\ntitle: X\noffice: Sample U.S. Representative\ncongressional_district: 4\n---\n').data
+    .congressional_district,
+  4,
+  'the congressional district is read as a number',
+);
 
 // Every content file reads, uses only fields the seed has, and gives the seed's select fields one of their options.
 type Field = { slug: string; type: string; validation?: { options?: string[] } };
@@ -62,6 +68,14 @@ for (const collection of ['pages', 'officials', 'documents'] as const) {
       const options = field.validation?.options;
       if (options) assert.ok(options.includes(String(value)), `${where}: ${key} "${String(value)}" is not one of ${options.join(', ')}`);
       if (field.type === 'integer') assert.ok(Number.isInteger(value), `${where}: ${key} is not a whole number`);
+    }
+    // The precinct finder lists a U.S. Representative only for their district (src/lib/representatives.ts); without one, everyone gets them.
+    if (collection === 'officials' && /Representative, CD/.test(String(entry.data.office))) {
+      assert.ok(entry.data.congressional_district, `${where} is a U.S. Representative with no congressional_district`);
+      assert.ok(
+        String(entry.data.office).endsWith(`CD${String(entry.data.congressional_district)}`),
+        `${where}: the office and the district differ`,
+      );
     }
     if (entry.pdf) assert.match(entry.pdf, /^https:\/\/\S+\.pdf$/, `${where}: pdf is not a PDF address`);
     if (entry.photo) assert.match(entry.photo, /^https:\/\/\S+\.(jpe?g|png|webp)$/, `${where}: photo is not an image address`);

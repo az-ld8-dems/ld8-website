@@ -60,6 +60,14 @@ if (box && frame && result && template && outside && locate && status && pickFor
     fill(answer, 'cd', String(precinct.cd));
     reveal(answer, 'no-voters', !precinct.voters);
     reveal(answer, 'location-note', how === 'location');
+    // The template lists every official; a U.S. Representative stays only for this precinct's district (src/lib/representatives.ts).
+    let listed = 0;
+    for (const li of answer.querySelectorAll<HTMLLIElement>('[data-field="officials"] > li')) {
+      li.hidden = li.dataset.cd !== undefined && Number(li.dataset.cd) !== precinct.cd;
+      if (!li.hidden) listed++;
+    }
+    reveal(answer, 'officials', listed > 0);
+    reveal(answer, 'no-officials', listed === 0);
     present(answer);
     pickList.value = precinct.id;
     picked = i;
