@@ -107,7 +107,7 @@ The pages, officials and documents carried over from the old site are files in
 [`content/`](content/), one per entry: a short front matter block, then the body
 in Markdown, which EmDash turns into rich text. Documents name their PDF on the
 old site (`pdf:`); the loader downloads each one once (into `.cache/`) and
-uploads it to the media library. What was kept, changed and dropped, and why, is
+uploads it to the media library; officials' headshots (`photo:`) the same way. What was kept, changed and dropped, and why, is
 in [`docs/content-inventory.md`](docs/content-inventory.md).
 
 From your own terminal:
@@ -121,7 +121,7 @@ npm run content:load -- --url https://azld8cures.com
 `login` signs you in with your passkey in the browser and keeps the session for
 the CLI. The loader creates the entries that don't exist yet and skips the ones
 that do, so it never overwrites edits made in the admin; `--update` overwrites
-them with the files (`--only pages/about` limits it to one entry). Entries
+them with the files (`--only officials` limits it to one collection, `--only pages/about` to one entry). Entries
 marked `draft: true` arrive unpublished, for someone to check and publish in the
 admin. After the first load, the admin is where content is edited; the files
 are only the starting point.

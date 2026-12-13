@@ -5,7 +5,8 @@
 //
 // content/<collection>/<slug>.md: a front matter block (`key: value` lines; for officials, `links:` then `  - Label | https://…`),
 // then the body in Markdown, which EmDash turns into rich text. A document's `pdf:` is the address of its PDF: it is downloaded
-// once into .cache/content-pdfs/ and uploaded to the media library. `draft: true` loads an entry unpublished.
+// once into .cache/content-files/ and uploaded to the media library; so is an official's `photo:` (its alt text is their name).
+// `draft: true` loads an entry unpublished.
 //
 // Entries that already exist are left alone, so running this again never overwrites edits made in the admin. --update overwrites
 // them with the files' content (and pending drafts become the files' content too). --dry-run shows what would happen.
@@ -30,7 +31,7 @@ const { values: args } = parseArgs({
 });
 const url = args.url || process.env.EMDASH_URL;
 if (!url) {
-  console.error('usage: npm run content:load -- --url https://your-site [--update] [--dry-run] [--only pages/about]');
+  console.error('usage: npm run content:load -- --url https://your-site [--update] [--dry-run] [--only officials | pages/about]');
   process.exit(2);
 }
 
@@ -42,7 +43,7 @@ try {
     if (!existsSync(dir)) continue;
     for (const file of (await readdir(dir)).filter((f) => f.endsWith('.md')).sort()) {
       const entry = parseEntry(collection, file.replace(/\.md$/, ''), await readFile(join(dir, file), 'utf8'));
-      if (args.only && args.only !== `${collection}/${entry.slug}`) continue;
+      if (args.only && args.only !== collection && args.only !== `${collection}/${entry.slug}`) continue;
       try {
         await load(entry);
       } catch (error) {
@@ -76,6 +77,7 @@ async function load(entry: Entry): Promise<void> {
 
   const data = { ...entry.data };
   if (entry.pdf) data.pdf = await pdfValue(entry.pdf, existing?.data.pdf);
+  if (entry.photo) data.photo = await photoValue(entry.photo, String(entry.data.title ?? ''), existing?.data.photo);
   const dataFile = join(tmp, `${entry.collection}-${entry.slug}.json`);
   await writeFile(dataFile, JSON.stringify(data));
   const draft = entry.draft ? ['--draft'] : [];
@@ -104,23 +106,37 @@ async function getEntry(collection: Collection, slug: string): Promise<{ rev: st
 
 /** A file field's value for a PDF: reuses the entry's current file when it's the same one, else downloads and uploads it. */
 async function pdfValue(source: string, current: unknown): Promise<Record<string, unknown>> {
-  const local = await download(source);
+  const local = await download(source, 'application/pdf');
   const size = (await stat(local)).size;
   if (isRecord(current) && current.filename === basename(local) && current.size === size) return current;
-  const media = JSON.parse(await emdash(['media', 'upload', local, '--json'])) as Record<string, unknown>;
-  const { id, filename, mimeType, storageKey } = media;
-  if (typeof id !== 'string' || typeof storageKey !== 'string') throw new Error(`the upload of ${basename(local)} returned no file`);
-  return { id, filename, mimeType, size: media.size, meta: { storageKey } };
+  const { id, filename, mimeType, storageKey } = await upload(local);
+  return { id, filename, mimeType, size, meta: { storageKey } };
 }
 
-async function download(source: string): Promise<string> {
-  const dir = join(root, '.cache', 'content-pdfs');
+/** An image field's value, in the shape the admin saves; reuses the entry's current image when it's the same file. */
+async function photoValue(source: string, alt: string, current: unknown): Promise<Record<string, unknown>> {
+  const local = await download(source, 'image/');
+  if (isRecord(current) && current.filename === basename(local)) return current;
+  const { id, filename, mimeType, storageKey, width, height } = await upload(local, alt);
+  return { id, provider: 'local', alt, width, height, filename, mimeType, meta: { storageKey } };
+}
+
+async function upload(file: string, alt?: string): Promise<Record<string, unknown> & { id: string; storageKey: string }> {
+  const media = JSON.parse(await emdash(['media', 'upload', file, '--json', ...(alt ? ['--alt', alt] : [])])) as Record<string, unknown>;
+  const { id, storageKey } = media;
+  if (typeof id !== 'string' || typeof storageKey !== 'string') throw new Error(`the upload of ${basename(file)} returned no file`);
+  return { ...media, id, storageKey };
+}
+
+/** Downloads a file once into .cache/content-files/, checking that the server says it is the expected type. */
+async function download(source: string, expectedType: string): Promise<string> {
+  const dir = join(root, '.cache', 'content-files');
   const file = join(dir, basename(new URL(source).pathname));
   if (existsSync(file)) return file;
   await mkdir(dir, { recursive: true });
   const res = await fetch(source, { headers: { 'user-agent': 'Mozilla/5.0 (ld8-website content loader)' } });
   const type = res.headers.get('content-type') ?? '';
-  if (!res.ok || !type.includes('pdf')) throw new Error(`${source} answered ${res.status} ${type}`);
+  if (!res.ok || !type.startsWith(expectedType)) throw new Error(`${source} answered ${res.status} ${type}`);
   await writeFile(file, new Uint8Array(await res.arrayBuffer()));
   return file;
 }

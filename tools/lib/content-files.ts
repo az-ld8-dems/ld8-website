@@ -11,6 +11,8 @@ export interface Entry {
   draft: boolean;
   /** The address of the document's PDF, to download and upload to the media library. */
   pdf: string | null;
+  /** The address of an official's photo, to download and upload to the media library. */
+  photo: string | null;
   /** The entry's fields, with the body (Markdown) as `content`. */
   data: Record<string, unknown>;
 }
@@ -24,6 +26,7 @@ export function parseEntry(collection: Collection, slug: string, text: string): 
   const links: { label: string; url: string }[] = [];
   let draft = false;
   let pdf: string | null = null;
+  let photo: string | null = null;
   let inLinks = false;
   for (const line of head.split('\n')) {
     const item = /^\s+-\s+(.+?)\s+\|\s+(\S+)$/.exec(line);
@@ -38,11 +41,12 @@ export function parseEntry(collection: Collection, slug: string, text: string): 
     if (key === 'links') continue;
     if (key === 'draft') draft = value === 'true';
     else if (key === 'pdf') pdf = value;
+    else if (key === 'photo') photo = value;
     else if (key === 'sort_order') data[key] = Number(value);
     else data[key] = value;
   }
   if (links.length > 0) data.links = links;
   const content = body.replace(/<!--[\s\S]*?-->\n?/g, '').trim();
   if (content) data.content = content;
-  return { collection, slug, draft, pdf, data };
+  return { collection, slug, draft, pdf, photo, data };
 }
