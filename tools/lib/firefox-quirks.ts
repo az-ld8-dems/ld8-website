@@ -7,4 +7,10 @@ export const firefoxQuirks: { label: string; re: RegExp }[] = [
     label: 'font preload warned as unused',
     re: /^\[JavaScript Warning: "The resource at .*\.woff2.* preloaded with link preload was not used within a few seconds/,
   },
+  {
+    // From the cure tracker's CI: GitHub's runner has no graphics, and Firefox's blocklist then refuses WebGL. The precinct map says so on
+    // the page, and the smoke test accepts that notice in place of the map.
+    label: 'Firefox cannot create a WebGL context here',
+    re: /^\[JavaScript Warning: "Failed to create WebGL context/,
+  },
 ];

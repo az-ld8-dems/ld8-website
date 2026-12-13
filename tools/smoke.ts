@@ -80,7 +80,12 @@ function watch(page: Page, where: () => string, allowed: number[] = []): void {
     if ((m.type() === 'error' || m.type() === 'warning') && !expected) problem(where(), `console ${m.type()}: ${m.text()}`);
   });
   page.on('pageerror', (e) => problem(where(), `page error: ${e.message}`));
-  page.on('requestfailed', (r) => problem(where(), `request failed: ${r.url()} ${r.failure()?.errorText ?? ''}`));
+  page.on('requestfailed', (r) => {
+    const error = r.failure()?.errorText ?? '';
+    // The precinct map loads its files after the page, so leaving the page early cancels them: not a failure.
+    if (/\/(lib|tiles)\//.test(new URL(r.url()).pathname) && /aborted|cancel/i.test(error)) return;
+    problem(where(), `request failed: ${r.url()} ${error}`);
+  });
   page.on('response', (r) => {
     if (r.status() >= 400 && !allowed.includes(r.status())) problem(where(), `${r.status()} for ${r.url()}`);
   });
@@ -115,10 +120,11 @@ try {
       where = `${path} (${label})`;
       const res = await page.goto(`${base}${path}`);
       expect(where, res?.status() === status, `status ${res?.status()}, expected ${status}`);
-      // Public pages are plain HTML: no script at all. React and the other bundles in dist/ are for the EmDash admin only.
-      // Counted before axe, which adds its own.
+      // Public pages are plain HTML: no script at all. React and the other bundles in dist/ are for the EmDash admin only. The one
+      // exception is the precinct finder's map, one module. Counted before axe, which adds its own.
       const scripts = await page.locator('script').count();
-      expect(where, scripts === 0, `${scripts} <script> element(s) on a public page`);
+      const allowed = path === '/find-your-precinct' ? 1 : 0;
+      expect(where, scripts === allowed, `${scripts} <script> element(s), expected ${allowed}`);
       const found = await page.getByText(shows, { exact: false }).first().isVisible();
       expect(where, found, `does not show "${shows}"`);
       await check(page, where);
@@ -274,8 +280,75 @@ try {
   found = await find(GEOCODER.broken);
   expect(where, found.heading === 'The address lookup isn’t answering', `the heading is "${found.heading}"`);
   await check(page, where);
-
   await ctx.close();
+
+  // The precinct map. A browser with no WebGL (Firefox on GitHub's runners) gets a notice instead, and the list still works.
+  const mapCtx = await browser.newContext({
+    viewport: { width: 1280, height: 900 },
+    geolocation: GEOCODER.point,
+    permissions: ['geolocation'],
+  });
+  const mapPage = await mapCtx.newPage();
+  watch(mapPage, () => where);
+  const sent: string[] = [];
+  mapPage.on('request', (r) => sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`));
+  const heading = async () => (await mapPage.locator('#result-title').textContent())?.trim() ?? '';
+  where = 'finder map: an address';
+  await mapPage.goto(`${base}/find-your-precinct`);
+  await mapPage.getByLabel('Your home address').fill(GEOCODER.inLd8);
+  await mapPage.getByRole('button', { name: 'Find my precinct' }).click();
+  await mapPage.waitForLoadState();
+  const canvas = mapPage.locator('#precinct-map canvas');
+  const failed = mapPage.getByText('The map couldn’t be shown in this browser');
+  await canvas.or(failed).first().waitFor({ timeout: 20_000 });
+  const drawn = await canvas.isVisible();
+  console.log(`smoke: the map ${drawn ? 'drew' : 'could not draw here (no WebGL); its notice showed'}`);
+  await check(mapPage, where);
+  if (drawn) {
+    // The map fits the answer's precinct, so its middle is inside it (the sample's precinct is a plain shape; see sample-geocoder.ts).
+    where = 'finder map: a click';
+    await mapPage.waitForTimeout(1500);
+    const box = await canvas.boundingBox();
+    if (box) await mapPage.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await mapPage.waitForTimeout(500);
+    expect(where, (await heading()) === `Precinct: ${GEOCODER.precinctName}`, `after a click the heading is "${await heading()}"`);
+  }
+  where = 'finder map: the list';
+  const before = mapPage.url();
+  await mapPage.getByLabel('Precinct', { exact: true }).selectOption({ index: 2 });
+  const listed = (await mapPage.getByLabel('Precinct', { exact: true }).locator('option:checked').textContent())?.trim().replace(/ \(\d+\)$/, '');
+  await mapPage.getByRole('button', { name: 'Show precinct' }).click();
+  await mapPage.waitForTimeout(500);
+  expect(where, (await heading()) === `Precinct: ${listed}`, `the heading is "${await heading()}", expected ${listed}`);
+  expect(where, mapPage.url() === before, 'picking from the list reloaded the page');
+  where = 'finder map: my location';
+  sent.length = 0;
+  await mapPage.getByRole('button', { name: 'Use my location' }).click();
+  await mapPage.waitForFunction(() => document.querySelector('#result-title')?.textContent?.startsWith('Your precinct'), null, {
+    timeout: 10_000,
+  });
+  expect(where, (await heading()) === `Your precinct: ${GEOCODER.precinctName}`, `the heading is "${await heading()}"`);
+  expect(where, await mapPage.getByText('Found from your device’s location').isVisible(), 'no note that the location is approximate');
+  expect(where, (await mapPage.evaluate(() => document.activeElement?.id)) === 'result-title', 'focus did not move to the answer');
+  const coordinate = String(GEOCODER.point.latitude).slice(0, 6);
+  const leaked = sent.filter((line) => line.includes(coordinate) || line.includes(GEOCODER.precinctName));
+  expect(where, leaked.length === 0, `the location or its precinct was sent: ${leaked.join(' | ')}`);
+  await check(mapPage, where);
+  await mapCtx.close();
+
+  // Without JavaScript: no map frame, and the list reloads the page with the precinct in the URL.
+  where = 'finder: no JavaScript';
+  const plainCtx = await browser.newContext({ javaScriptEnabled: false });
+  const plain = await plainCtx.newPage();
+  watch(plain, () => where);
+  await plain.goto(`${base}/find-your-precinct`);
+  expect(where, !(await plain.locator('#finder-map').isVisible()), 'the map frame shows without JavaScript');
+  await plain.getByLabel('Precinct', { exact: true }).selectOption({ index: 2 });
+  await Promise.all([plain.waitForURL('**/find-your-precinct?precinct=*'), plain.getByRole('button', { name: 'Show precinct' }).click()]);
+  const plainHeading = (await plain.locator('#result-title').textContent())?.trim() ?? '';
+  expect(where, plainHeading.startsWith('Precinct: '), `the heading is "${plainHeading}"`);
+  // No axe here: it runs as a script, which this page can't. The same markup is checked with scripts on above.
+  await plainCtx.close();
 } finally {
   await browser.close();
   await server.close();
