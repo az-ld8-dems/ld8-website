@@ -13,12 +13,8 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { type Geometry, inGeometry, interiorPoints } from '../src/lib/geo.ts';
+import { DISTRICTS, PRECINCTS, TIGER } from './lib/precinct-sources.ts';
 
-const PRECINCTS =
-  'https://services.arcgis.com/ykpntM6e3tHvzKRJ/arcgis/rest/services/Maricopa_County_Voting_Precincts_(2026_)/FeatureServer/0';
-const TIGER = 'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Legislative/MapServer';
-const DISTRICTS =
-  'https://services.arcgis.com/ykpntM6e3tHvzKRJ/arcgis/rest/services/Maricopa_County_Voter_Totals_By_Voting_Precinct/FeatureServer/0';
 const CONGRESS = `${TIGER}/0`; // 120th Congress (from January 2027); Arizona's districts are the ones drawn in 2022.
 const SENATE = `${TIGER}/1`; // 2026 State Legislative Districts - Upper
 
