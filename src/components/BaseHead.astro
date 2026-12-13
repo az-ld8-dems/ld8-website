@@ -19,9 +19,8 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 <meta name="theme-color" content="#faf7f2" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#0e1a2b" media="(prefers-color-scheme: dark)" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-<!-- The design system's two faces, self-hosted (src/styles/tokens.css); fetched early so headings don't reflow. -->
-<link rel="preload" href="/fonts/PublicSans-Variable-latin.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="preload" href="/fonts/BarlowCondensed-Bold-latin.woff2" as="font" type="font/woff2" crossorigin />
+<!-- No <link rel="preload"> for the two fonts (src/styles/tokens.css): with them, WebKit's load event stalled partway through the
+     smoke test (PR #14). They are 41 KB together and use font-display: optional, so text never reflows when a font arrives late. -->
 <link rel="canonical" href={canonical} />
 
 <title>{fullTitle}</title>
