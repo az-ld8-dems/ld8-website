@@ -282,8 +282,8 @@ const AZ_DEMS = 'https://azdem.org/';
       grid-column: 2;
       grid-row: 1 / span 5;
       position: sticky;
-      /* Below the sticky header (68px tall from 768px up). */
-      top: calc(68px + var(--space-md));
+      /* Below the sticky header (about 80px tall from 768px up, Header.astro). */
+      top: calc(80px + var(--space-md));
     }
     .finder-map__frame {
       aspect-ratio: auto;
@@ -301,6 +301,17 @@ const AZ_DEMS = 'https://azdem.org/';
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-card);
     overflow: hidden;
+  }
+  /* In place of the map when the browser can't draw it (precinct-map.ts). */
+  .finder-map__frame :global(.finder-map__failed) {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    margin: 0;
+    padding: var(--space-lg);
+    background: var(--surface);
+    color: var(--muted);
+    text-align: center;
   }
   .finder-map__note,
   .finder-map__locate {

@@ -128,8 +128,11 @@ if (box && frame && result && template && outside && locate && status && pickFor
   void start().catch((error: unknown) => {
     // Not a warning: a browser without WebGL is expected, and the page says so (the smoke test fails on warnings).
     console.info('[precinct map] could not start:', error);
-    frame.hidden = true;
-    say(box.dataset.failed ?? '');
+    // The notice takes the map's place at the map's size, so nothing below it moves.
+    const notice = document.createElement('p');
+    notice.className = 'finder-map__failed';
+    notice.textContent = box.dataset.failed ?? '';
+    frame.replaceChildren(notice);
   });
 
   async function start(): Promise<void> {
