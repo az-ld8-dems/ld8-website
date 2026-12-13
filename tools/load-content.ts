@@ -31,7 +31,7 @@ const { values: args } = parseArgs({
 });
 const url = args.url || process.env.EMDASH_URL;
 if (!url) {
-  console.error('usage: npm run content:load -- --url https://your-site [--update] [--dry-run] [--only pages/about]');
+  console.error('usage: npm run content:load -- --url https://your-site [--update] [--dry-run] [--only officials | pages/about]');
   process.exit(2);
 }
 
@@ -43,7 +43,7 @@ try {
     if (!existsSync(dir)) continue;
     for (const file of (await readdir(dir)).filter((f) => f.endsWith('.md')).sort()) {
       const entry = parseEntry(collection, file.replace(/\.md$/, ''), await readFile(join(dir, file), 'utf8'));
-      if (args.only && args.only !== `${collection}/${entry.slug}`) continue;
+      if (args.only && args.only !== collection && args.only !== `${collection}/${entry.slug}`) continue;
       try {
         await load(entry);
       } catch (error) {

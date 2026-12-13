@@ -121,7 +121,7 @@ npm run content:load -- --url https://azld8cures.com
 `login` signs you in with your passkey in the browser and keeps the session for
 the CLI. The loader creates the entries that don't exist yet and skips the ones
 that do, so it never overwrites edits made in the admin; `--update` overwrites
-them with the files (`--only pages/about` limits it to one entry). Entries
+them with the files (`--only officials` limits it to one collection, `--only pages/about` to one entry). Entries
 marked `draft: true` arrive unpublished, for someone to check and publish in the
 admin. After the first load, the admin is where content is edited; the files
 are only the starting point.
