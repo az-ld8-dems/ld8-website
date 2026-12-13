@@ -1,0 +1,74 @@
+name: precinct check
+# Once a month, fetches LD8's precincts from the County and the Census again (tools/fetch-precincts.ts) and compares them with the
+# committed src/data/precincts.json (tools/precinct-updates.ts). It never changes main: a change opens a pull request for a person to
+# review, because a wrong precinct would send a voter to the wrong place. A newer precincts layer from the County opens an issue.
+# Also runs by hand: Actions > precinct check > Run workflow.
+#
+# Needs, in the repository settings: Actions > General > Workflow permissions > "Allow GitHub Actions to create and approve pull
+# requests". A pull request opened with the workflow's own token doesn't start CI: close and reopen it to run the checks.
+on:
+  schedule:
+    - cron: '17 14 3 * *' # the 3rd of each month, 7:17 in Arizona
+  workflow_dispatch:
+concurrency:
+  group: precinct-check
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # to push the update branch
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      # The fetch and the comparison use only Node's own modules and src/lib, so no npm ci.
+      - name: Fetch the precincts again
+        run: |
+          cp src/data/precincts.json "$RUNNER_TEMP/precincts-before.json"
+          node tools/fetch-precincts.ts
+      - name: Compare, and look for a newer County layer
+        id: compare
+        run: node tools/precinct-updates.ts "$RUNNER_TEMP/precincts-before.json" src/data/precincts.json | tee "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Open or update the pull request
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch=precinct-data-update
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git add src/data/precincts.json
+          git commit -m "Precinct data: the County's changes, fetched $(date -u +%Y-%m-%d)"
+          git push --force origin "$branch"
+          {
+            cat "$RUNNER_TEMP/report.md"
+            echo
+            echo '### Before merging'
+            echo '- Close and reopen this pull request to run CI (a pull request opened by a workflow does not start it).'
+            echo '- `tools/test-precincts.ts` checks the number of precincts and congressional districts: update it if they changed.'
+            echo "- Check a few changed precincts on the County's map, and update anything on the site that names them."
+          } > "$RUNNER_TEMP/body.md"
+          if [ -n "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
+            gh pr edit "$branch" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --head "$branch" --base main --title "Precinct data: the County changed LD8's precincts" --body-file "$RUNNER_TEMP/body.md"
+          fi
+      - name: Open an issue for a newer County layer
+        if: steps.compare.outputs.newer_layers != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEWER: ${{ steps.compare.outputs.newer_layers }}
+        run: |
+          title="The County published a newer precincts layer: $NEWER"
+          # One issue per layer: skip if an open one already has this title.
+          if ! gh issue list --state open --limit 200 --json title --jq '.[].title' | grep -qxF "$title"; then
+            gh issue create --title "$title" --body-file "$RUNNER_TEMP/report.md"
+          fi
