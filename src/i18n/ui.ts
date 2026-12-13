@@ -98,6 +98,10 @@ export const ui = {
     'finder.ld8NoPrecinctTitle': 'This address is in LD8',
     'finder.ld8NoPrecinct': 'We couldn’t match it to one of our precincts. The County’s lookup shows the precinct it has on file for you:',
     'finder.countyLookup': 'Be Ballot Ready (Maricopa County)',
+    'finder.chooseTitle': 'Which of these is your address?',
+    'finder.choose': 'That address is in more than one place. Pick yours:',
+    'finder.chooseNone': 'Not listed? Add your city or ZIP code and search again below.',
+    'finder.chooseMore': 'Only the first few are listed. Add your city or ZIP code and search again below.',
     'finder.notFoundTitle': 'We couldn’t find that address',
     'finder.notFound':
       'Include the street number, the street, and the city or ZIP code. A new address can take a while to reach the Census’s records: try a neighbor’s address, or the County’s lookup:',

@@ -258,6 +258,15 @@ try {
     'the districts are not shown',
   );
   await check(page, where);
+  where = 'finder: two places';
+  found = await find(GEOCODER.twoPlaces);
+  expect(where, found.heading === 'Which of these is your address?', `the heading is "${found.heading}"`);
+  await check(page, where);
+  await Promise.all([page.waitForURL('**/find-your-precinct'), page.getByRole('button', { name: GEOCODER.twoPlacesLd8 }).click()]);
+  await page.waitForLoadState();
+  const picked = (await page.locator('#result-title').textContent())?.trim();
+  expect(where, picked === `Your precinct: ${GEOCODER.precinctName}`, `after picking, the heading is "${picked}"`);
+  expect(where, !page.url().includes('SAMPLE') && !page.url().includes('?'), `the picked address reached the URL: ${page.url()}`);
   where = 'finder: no match';
   found = await find(GEOCODER.nowhere);
   expect(where, found.heading === 'We couldn’t find that address', `the heading is "${found.heading}"`);

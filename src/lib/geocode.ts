@@ -21,7 +21,8 @@ export interface Place {
   cd: number | null;
 }
 
-export type Geocoded = { status: 'found'; place: Place } | { status: 'not-found' } | { status: 'error' };
+/** `places` holds every match, in the Census's order: more than one when the address could be in several places (no city, say). */
+export type Geocoded = { status: 'found'; places: [Place, ...Place[]] } | { status: 'not-found' } | { status: 'error' };
 
 /**
  * The address to send: trimmed, spaces collapsed, at most MAX_ADDRESS characters, or null when there's nothing to look up. An address
@@ -44,20 +45,22 @@ export async function geocode(address: string, options: { url?: string | undefin
       console.error(`[geocode] the geocoder answered ${res.status}`);
       return { status: 'error' };
     }
-    const place = readCensusAnswer(await res.json());
-    return place ? { status: 'found', place } : { status: 'not-found' };
+    const [first, ...rest] = readCensusAnswer(await res.json());
+    return first ? { status: 'found', places: [first, ...rest] } : { status: 'not-found' };
   } catch (error) {
     console.error(`[geocode] the geocoder could not be reached (${error instanceof Error ? error.name : 'error'})`);
     return { status: 'error' };
   }
 }
 
-/** The first match in a Census answer, or null when it matched nothing. Throws on an answer that isn't the Census's shape. */
-export function readCensusAnswer(answer: unknown): Place | null {
+/** The matches in a Census answer, in its order; none when it matched nothing. Throws on an answer that isn't the Census's shape. */
+export function readCensusAnswer(answer: unknown): Place[] {
   const matches = field(field(answer, 'result'), 'addressMatches');
   if (!Array.isArray(matches)) throw new Error('not a Census geocoder answer');
-  const match: unknown = matches[0];
-  if (match === undefined) return null;
+  return matches.map(readMatch);
+}
+
+function readMatch(match: unknown): Place {
   const coordinates = field(match, 'coordinates');
   const x = field(coordinates, 'x');
   const y = field(coordinates, 'y');

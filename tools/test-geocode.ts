@@ -2,7 +2,7 @@
 // how answers are read, every outcome the page shows, and that nothing logged ever holds the address.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { findByAddress } from '../src/lib/finder.ts';
+import { findByAddress, MAX_CHOICES } from '../src/lib/finder.ts';
 import { interiorPoints, type Position } from '../src/lib/geo.ts';
 import { cleanAddress, type Geocoded, geocode, readCensusAnswer } from '../src/lib/geocode.ts';
 import { type PrecinctData, PrecinctIndex } from '../src/lib/precincts.ts';
@@ -42,17 +42,30 @@ const azGeographies = (ld: string, cd: string) => ({
   '2026 State Legislative Districts - Lower': [{ BASENAME: ld }],
   '120th Congressional Districts': [{ BASENAME: cd }],
 });
-assert.deepEqual(readCensusAnswer(census(sampleMatch([-111.9, 33.4], azGeographies('8', '4')))), {
+assert.deepEqual(readCensusAnswer(census(sampleMatch([-111.9, 33.4], azGeographies('8', '4'))))[0], {
   matched: '100 SAMPLE ST, TEMPE, AZ, 85281',
   point: [-111.9, 33.4],
   arizona: true,
   ld: 8,
   cd: 4,
 });
-assert.equal(readCensusAnswer(census(null)), null, 'no match');
-const noDistricts = readCensusAnswer(census(sampleMatch([-111.9, 33.4], { States: [{ STATE: '04' }] })));
+assert.deepEqual(readCensusAnswer(census(null)), [], 'no match');
+const [noDistricts] = readCensusAnswer(census(sampleMatch([-111.9, 33.4], { States: [{ STATE: '04' }] })));
 assert.deepEqual([noDistricts?.ld, noDistricts?.cd], [null, null], 'districts missing: null, not 0');
-assert.equal(readCensusAnswer(census(sampleMatch([-89.6, 39.8], { States: [{ STATE: '17' }] })))?.arizona, false);
+assert.equal(readCensusAnswer(census(sampleMatch([-89.6, 39.8], { States: [{ STATE: '17' }] })))[0]?.arizona, false);
+const several = {
+  result: {
+    addressMatches: [
+      sampleMatch([-111.9, 33.4], {}),
+      { ...sampleMatch([-111.8, 33.4], {}), matchedAddress: '100 SAMPLE ST, MESA, AZ, 85201' },
+    ],
+  },
+};
+assert.deepEqual(
+  readCensusAnswer(several).map((p) => p.matched),
+  ['100 SAMPLE ST, TEMPE, AZ, 85281', '100 SAMPLE ST, MESA, AZ, 85201'],
+  'every match, in order',
+);
 assert.throws(() => readCensusAnswer({ errors: ['bad request'] }), /not a Census/);
 assert.throws(() => readCensusAnswer(census({ matchedAddress: 'X' })), /no coordinates/);
 
@@ -100,8 +113,9 @@ const answer =
     result;
 const place = (point: Position, ld: number | null, cd: number | null, arizona = true): Geocoded => ({
   status: 'found',
-  place: { matched: '100 SAMPLE ST', point, arizona, ld, cd },
+  places: [{ matched: '100 SAMPLE ST', point, arizona, ld, cd }],
 });
+const at = (matched: string, point: Position = inside) => ({ matched, point, arizona: true, ld: 8, cd: some.cd });
 const kind = async (input: unknown, result: Geocoded) => findByAddress(input, answer(result), precincts);
 
 const inPrecinct = await kind('100 Sample St', place(inside, 8, some.cd));
@@ -121,6 +135,19 @@ assert.deepEqual(
   { kind: 'ld8', matched: '100 SAMPLE ST', cd: 2 },
   'LD8 by the Census, no precinct',
 );
+// More than one place: the visitor chooses; the same address twice is one place.
+assert.deepEqual(
+  await kind('100 Sample St', { status: 'found', places: [at('100 SAMPLE ST, TEMPE'), at('100 SAMPLE ST, MESA', flagstaff)] }),
+  { kind: 'choose', choices: ['100 SAMPLE ST, TEMPE', '100 SAMPLE ST, MESA'], more: false },
+  'two places: choose, and no guess',
+);
+const twice = await kind('100 Sample St', { status: 'found', places: [at('100 SAMPLE ST, TEMPE'), at('100 SAMPLE ST, TEMPE', flagstaff)] });
+assert.equal(twice.kind === 'precinct' && twice.precinct.id, some.id, 'one address twice: the first, no choice');
+const many = await kind('100 Sample St', {
+  status: 'found',
+  places: [at('A 0'), ...Array.from({ length: MAX_CHOICES + 2 }, (_, i) => at(`A ${i + 1}`))],
+});
+assert.ok(many.kind === 'choose' && many.choices.length === MAX_CHOICES && many.more, 'a long list is cut, and says so');
 assert.equal((await kind('100 Sample St', { status: 'not-found' })).kind, 'not-found');
 assert.equal((await kind('100 Sample St', { status: 'error' })).kind, 'error');
 assert.equal((await kind('', { status: 'error' })).kind, 'invalid', 'nothing typed: no lookup');

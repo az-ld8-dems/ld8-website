@@ -21,6 +21,10 @@ export const GEOCODER = {
   nowhere: '300 Sample Nowhere Ln',
   /** The geocoder fails. */
   broken: '400 Sample Broken Ct',
+  /** In two places: Tempe (in LD8, `precinctName`) and Flagstaff (outside). Picking one sends its matched address, which matches once. */
+  twoPlaces: '500 Sample Main St',
+  twoPlacesLd8: '500 SAMPLE MAIN ST, TEMPE, AZ, 85281',
+  twoPlacesOutside: '500 SAMPLE MAIN ST, FLAGSTAFF, AZ, 86001',
 };
 
 const match = (matchedAddress: string, [x, y]: Position, ld: string, cd: string) => ({
@@ -40,6 +44,13 @@ export function sampleGeocoder(url: URL): { status: number; body: unknown } {
   if (address.startsWith(GEOCODER.inLd8)) return answer([match(GEOCODER.matched, point ?? [0, 0], '8', String(precinct?.cd))]);
   if (address.startsWith(GEOCODER.outside))
     return answer([match('200 SAMPLE OUTSIDE RD, FLAGSTAFF, AZ, 86001', [-111.6513, 35.1983], '7', '2')]);
+  if (address.toLowerCase().startsWith(GEOCODER.twoPlaces.toLowerCase())) {
+    const ld8 = match(GEOCODER.twoPlacesLd8, point ?? [0, 0], '8', String(precinct?.cd));
+    const outside = match(GEOCODER.twoPlacesOutside, [-111.6513, 35.1983], '7', '2');
+    if (/tempe/i.test(address)) return answer([ld8]);
+    if (/flagstaff/i.test(address)) return answer([outside]);
+    return answer([outside, ld8]);
+  }
   if (address.startsWith(GEOCODER.broken)) return { status: 500, body: { errors: ['made-up failure'] } };
   return answer([]);
 }

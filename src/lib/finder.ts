@@ -1,6 +1,6 @@
 // The precinct finder: from what a visitor typed to what the page shows. The geocoder and the precinct data are passed in, so the page
 // (src/pages/find-your-precinct.astro) and Node's tests (tools/test-geocode.ts) run the same code.
-import { cleanAddress, type Geocoded } from './geocode.ts';
+import { cleanAddress, type Geocoded, type Place } from './geocode.ts';
 import type { Precinct, PrecinctIndex } from './precincts.ts';
 
 export type Finding =
@@ -14,7 +14,12 @@ export type Finding =
   | { kind: 'outside'; matched: string; ld: number | null; cd: number | null }
   | { kind: 'precinct'; matched: string; precinct: Precinct }
   /** In LD8 by the Census's districts, but in no precinct of ours: the data needs a look, not the visitor. */
-  | { kind: 'ld8'; matched: string; cd: number | null };
+  | { kind: 'ld8'; matched: string; cd: number | null }
+  /** The address matched more than one place (no city, say): the visitor picks one, which is looked up again. At most MAX_CHOICES. */
+  | { kind: 'choose'; choices: string[]; more: boolean };
+
+/** The most places offered to choose from; past that, the visitor is asked to add the city or ZIP code. */
+export const MAX_CHOICES = 10;
 
 export async function findByAddress(
   input: unknown,
@@ -25,7 +30,13 @@ export async function findByAddress(
   if (!address) return { kind: 'invalid' };
   const answer = await geocode(address);
   if (answer.status !== 'found') return { kind: answer.status };
-  const { matched, point, arizona, ld, cd } = answer.place;
+  // The same address can come back more than once (one per side of a street segment, say): one choice each.
+  const choices = [...new Set(answer.places.map((p) => p.matched).filter(Boolean))];
+  if (choices.length > 1) return { kind: 'choose', choices: choices.slice(0, MAX_CHOICES), more: choices.length > MAX_CHOICES };
+  return placeFinding(answer.places[0], precincts);
+}
+
+function placeFinding({ matched, point, arizona, ld, cd }: Place, precincts: PrecinctIndex): Finding {
   if (!arizona) return { kind: 'not-arizona', matched };
   // The Census's district decides in or out of LD8: it knows which side of a boundary street an address is on. When it gave none,
   // the precinct shapes decide.

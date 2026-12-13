@@ -121,6 +121,25 @@ const AZ_DEMS = 'https://azdem.org/';
             </p>
           </>
         )}
+        {finding.kind === 'choose' && (
+          <>
+            <h2 id="result-title">{t('finder.chooseTitle')}</h2>
+            <p>{t('finder.choose')}</p>
+            {/* Each choice is a button that sends that address, so picking one is a new search: no JavaScript needed. */}
+            <form class="finder-choices" method="post" action="/find-your-precinct" aria-labelledby="result-title">
+              <ul>
+                {finding.choices.map((choice) => (
+                  <li>
+                    <button class="button button--ghost" type="submit" name="address" value={choice}>
+                      {choice}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </form>
+            <p>{finding.more ? t('finder.chooseMore') : t('finder.chooseNone')}</p>
+          </>
+        )}
         {finding.kind === 'not-found' && (
           <>
             <h2 id="result-title">{t('finder.notFoundTitle')}</h2>
@@ -185,6 +204,18 @@ const AZ_DEMS = 'https://azdem.org/';
   }
   .finder-result > :first-child {
     margin-top: 0;
+  }
+  .finder-choices ul {
+    display: grid;
+    gap: var(--space-xs);
+    margin: var(--space-sm) 0;
+    padding: 0;
+    list-style: none;
+  }
+  .finder-choices .button {
+    width: 100%;
+    border: 1px solid var(--color-border);
+    text-align: start;
   }
   .finder-facts {
     display: flex;
