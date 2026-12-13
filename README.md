@@ -104,12 +104,49 @@ matches. CI checks that the seed applies to an empty database.
 ## Precinct finder
 
 [`/find-your-precinct`](src/pages/find-your-precinct.astro) takes a home address and shows its precinct and districts, or
-says it's outside LD8 (with its LD and CD). It's a plain form the server answers, so it works without JavaScript; the map
-comes next. The address goes in the request body, never the URL; the server sends it to the U.S. Census Bureau's free
+says it's outside LD8 (with its LD and CD). A list of LD8's precincts shows any one of them. Both are plain forms the server
+answers, so they work without JavaScript. The address goes in the request body, never the URL; the server sends it to the U.S. Census Bureau's free
 geocoder ([`src/lib/geocode.ts`](src/lib/geocode.ts)), and nothing stores or logs it. Answers are sent `Cache-Control: no-store`.
 The Census's legislative district decides whether an address is in LD8 (it knows which side of a boundary street an address
 is on); the precinct comes from the County's shapes. The smoke test and Lighthouse use a made-up geocoder
 ([`tools/lib/sample-geocoder.ts`](tools/lib/sample-geocoder.ts)), never the Census.
+
+### The map
+
+With JavaScript, a map of the precincts ([`src/scripts/precinct-map.ts`](src/scripts/precinct-map.ts), MapLibre) outlines the
+answer. A precinct picked on the map, from the list, or with **Use my location** is looked up in the browser, so neither the
+location nor the precinct is sent anywhere. The map is a picture; the list is the way in with a keyboard or a screen reader.
+Everything it loads comes from this site: MapLibre, the PMTiles reader, the styles and the glyphs are copied into `public/lib/`
+by [`tools/map-assets.ts`](tools/map-assets.ts) (run by `npm run dev` and `npm run build`; see [`vendor/README.md`](vendor/README.md)),
+and the street map is one file served by [`src/pages/tiles/ld8.pmtiles.ts`](src/pages/tiles/ld8.pmtiles.ts). Until that file is
+uploaded, the map draws the precincts on a plain background. This page alone allows location access (EmDash's default policy
+turns it off everywhere else), and its Lighthouse performance budget is looser, like the cure tracker's map page: MapLibre is
+about a megabyte of script.
+
+#### The street map (from your own terminal)
+
+The street map is a cut of the [Protomaps](https://protomaps.com) basemap (OpenStreetMap data), kept in the media bucket as
+`tiles/ld8.pmtiles`. R2's free allowance is per account, so it costs nothing extra.
+
+1. Install the [`pmtiles` command-line tool](https://github.com/protomaps/go-pmtiles/releases), find the newest build's
+   filename at https://maps.protomaps.com/builds (daily builds are kept for a week), and cut the box the map may show (LD8 and
+   about five miles around it):
+
+```bash
+pmtiles extract https://build.protomaps.com/YYYYMMDD.pmtiles ld8.pmtiles --bbox=-112.10,33.29,-111.55,33.67 --maxzoom=14 --dry-run
+pmtiles extract https://build.protomaps.com/YYYYMMDD.pmtiles ld8.pmtiles --bbox=-112.10,33.29,-111.55,33.67 --maxzoom=14
+```
+
+   A few tens of megabytes is normal. If it's much more, lower `--maxzoom`: the streets just get blurrier past it.
+
+2. Upload it:
+
+```bash
+npx wrangler r2 object put azld8dems-media/tiles/ld8.pmtiles --file ld8.pmtiles --content-type application/octet-stream --remote
+```
+
+3. Reload `/find-your-precinct`: the street map shows. Write the build date, the box and the file's size in
+   [`vendor/README.md`](vendor/README.md). To replace it later, run step 2 again; browsers keep the old one for up to a day.
 
 ### Precinct data
 
@@ -261,7 +298,7 @@ turn on EmDash's i18n for that locale. English URLs don't change.
 
 ## Not done yet
 
-- Precinct finder: the map, the representatives for each district, and links to the finder from the other pages
+- Precinct finder: the representatives for each district, and links to the finder from the other pages
 - Mailchimp newsletter signup (needs an API key from the Mailchimp admin)
 - Contact form backend: an Astro API route + Cloudflare Turnstile
 - Officials' photos on `/officials`
