@@ -11,33 +11,46 @@ function isCurrent(path: string): boolean {
   const target = localizedPath(path, locale).replace(/\/+$/, '') || '/';
   return here === target || (target !== '/' && here.startsWith(`${target}/`));
 }
+
+// Donate is the header's one warm call to action (the design system's accent button); the rest are plain links.
+const links = mainNav.filter((item) => item.key !== 'nav.donate');
+const donate = mainNav.find((item) => item.key === 'nav.donate');
 ---
 
 <header class="site-header">
   <div class="container site-header__inner">
     <a class="site-header__brand" href={localizedPath('/', locale)}>
-      {t('site.name')}
+      {/* The logo, unchanged; in dark mode the browser picks the light-ink variant, with no script. */}
+      <picture>
+        <source srcset="/img/ld8-dems-logo-dark.webp" media="(prefers-color-scheme: dark)" />
+        <img src="/img/ld8-dems-logo.webp" alt={t('site.name')} width="602" height="151" />
+      </picture>
     </a>
 
     <nav aria-label={t('nav.primaryLabel')}>
       <ul class="site-header__nav" role="list">
         {
-          mainNav.map((item) => (
+          links.map((item) => (
             <li>
               <a
                 class="site-header__link"
                 href={item.external ? item.path : localizedPath(item.path, locale)}
-                aria-current={
-                  !item.external && isCurrent(item.path) ? 'page' : undefined
-                }
-                {...(item.external
-                  ? { target: '_blank', rel: 'noopener noreferrer' }
-                  : {})}
+                aria-current={!item.external && isCurrent(item.path) ? 'page' : undefined}
+                {...(item.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
               >
                 {t(item.key)}
               </a>
             </li>
           ))
+        }
+        {
+          donate && (
+            <li>
+              <a class="button button--accent" href={donate.path} target="_blank" rel="noopener noreferrer">
+                {t(donate.key)}
+              </a>
+            </li>
+          )
         }
       </ul>
     </nav>
@@ -45,9 +58,18 @@ function isCurrent(path: string): boolean {
 </header>
 
 <style>
+  /* The design system's header: sticky, a hard 2px line below (shadow-header), not a blur. */
   .site-header {
-    border-bottom: 1px solid var(--color-border);
-    background: var(--color-bg);
+    background: var(--bg);
+    box-shadow: var(--shadow-header);
+  }
+  /* Sticky only where it fits on one or two rows: on a phone the wrapped nav would cover a third of the screen. */
+  @media (min-width: 48em) {
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
   }
 
   .site-header__inner {
@@ -56,48 +78,47 @@ function isCurrent(path: string): boolean {
     align-items: center;
     justify-content: space-between;
     gap: var(--space-xs) var(--space-lg);
-    padding-block: var(--space-sm);
+    padding-block: max(var(--space-sm), env(safe-area-inset-top, 0px)) var(--space-sm);
   }
 
   .site-header__brand {
-    font-size: var(--step-1);
-    font-weight: 700;
-    color: var(--color-primary);
-    text-decoration: none;
+    display: block;
+    border-radius: var(--radius-sm);
   }
-  .site-header__brand:hover {
-    text-decoration: underline;
+  .site-header__brand img {
+    display: block;
+    width: min(66vw, 220px);
+    height: auto;
   }
 
+  /* Wraps onto more rows on a phone rather than hiding behind a menu. */
   .site-header__nav {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-2xs) var(--space-md);
+    max-width: none;
     margin: 0;
     padding: 0;
   }
 
   .site-header__link {
-    display: inline-block;
-    padding: var(--space-2xs) var(--space-3xs);
-    color: var(--color-ink);
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target);
+    padding: var(--space-xs) var(--space-3xs);
+    color: var(--ink);
+    font-weight: 600;
+    line-height: 20px;
     text-decoration: none;
-    border-bottom: 2px solid transparent;
+    border-bottom: 3px solid transparent;
   }
   .site-header__link:hover {
-    border-bottom-color: var(--color-border);
+    color: var(--ink);
+    border-bottom-color: var(--sun);
   }
   .site-header__link[aria-current='page'] {
-    font-weight: 600;
-    border-bottom-color: var(--color-primary);
-  }
-
-  @media (min-width: 48em) {
-    .site-header__inner {
-      padding-block: var(--space-md);
-    }
-    .site-header__nav {
-      gap: var(--space-lg);
-    }
+    color: var(--brand);
+    border-bottom-color: var(--brand);
   }
 </style>

@@ -16,7 +16,7 @@ const d = event.data;
 
 <BaseLayout title={d.title} description={`${formatDate(d.starts_at, 'dateTimeFull')}${d.location_name ? ` · ${d.location_name}` : ''}`} narrow>
   <article>
-    <p class="event__kind">{eventTypeLabels[d.event_type ?? 'other']}</p>
+    <p class="kicker">{eventTypeLabels[d.event_type ?? 'other']}</p>
     <h1>{d.title}</h1>
     <dl class="event__facts">
       <dt>{t('events.when')}</dt>
@@ -48,14 +48,6 @@ const d = event.data;
 </BaseLayout>
 
 <style>
-  .event__kind {
-    margin: 0;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    font-size: var(--step--1);
-    font-weight: 700;
-    color: var(--color-accent);
-  }
   .event__facts {
     display: grid;
     grid-template-columns: max-content 1fr;

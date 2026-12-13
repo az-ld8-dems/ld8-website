@@ -1,6 +1,5 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { mainNav } from '../i18n/nav';
 import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
 import CalendarEvents from '../components/CalendarEvents.astro';
@@ -8,7 +7,6 @@ import { listCalendarEvents } from '../lib/calendar';
 import { listPosts } from '../lib/content';
 
 const t = useTranslations(defaultLocale);
-const donate = mainNav.find((i) => i.key === 'nav.donate');
 
 const [latestPosts, nextEvents] = await Promise.all([
   listPosts(undefined, 3),
@@ -19,21 +17,11 @@ const [latestPosts, nextEvents] = await Promise.all([
 <BaseLayout title={t('site.name')} description={t('site.tagline')}>
   <section class="hero">
     <h1>{t('site.name')}</h1>
-    <p class="hero__tagline">{t('site.tagline')}</p>
+    <p class="lead">{t('site.tagline')}</p>
+    {/* Donate, the page's one accent ask, is in the header; this is the primary next step. */}
     <p class="hero__actions">
       <a class="button" href="/get-involved">{t('nav.getInvolved')}</a>
-      {
-        donate && (
-          <a
-            class="button button--accent"
-            href={donate.path}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {t('nav.donate')}
-          </a>
-        )
-      }
+      <a class="button button--ghost" href="/find-your-precinct">{t('finder.title')}</a>
     </p>
   </section>
 
@@ -51,7 +39,7 @@ const [latestPosts, nextEvents] = await Promise.all([
       ) : (
         <ul role="list" class="card-list">
           {latestPosts.map((p) => (
-            <li>
+            <li class="card">
               <h3><a href={`/news/${p.id}`}>{p.data.title}</a></h3>
               {p.data.excerpt && <p>{p.data.excerpt}</p>}
             </li>
@@ -65,11 +53,15 @@ const [latestPosts, nextEvents] = await Promise.all([
 
 <style>
   .hero {
-    padding-block: var(--space-lg) var(--space-2xl);
+    padding-block: var(--space-lg) var(--space-xl);
   }
-  .hero__tagline {
-    font-size: var(--step-1);
-    color: var(--color-muted);
+  /* The design system's display-xl, for the home hero only. */
+  @media (min-width: 48em) {
+    .hero h1 {
+      font-size: 60px;
+      line-height: 60px;
+      letter-spacing: -0.5px;
+    }
   }
   .hero__actions {
     display: flex;
@@ -83,8 +75,8 @@ const [latestPosts, nextEvents] = await Promise.all([
     gap: var(--space-lg);
     padding: 0;
   }
-  .card-list h3 {
-    margin-block: 0 var(--space-2xs);
+  .card-list p {
+    color: var(--muted);
   }
 
   @media (min-width: 48em) {
