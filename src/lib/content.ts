@@ -34,14 +34,7 @@ export function getPost(slug: string) {
   return one('posts', slug);
 }
 
-/** Events that haven't ended yet, soonest first. */
-export async function listUpcomingEvents(locale: Locale = defaultLocale, limit?: number) {
-  const events = await list('events', { locale, orderBy: { starts_at: 'asc' } });
-  const now = Date.now();
-  const upcoming = events.filter((e) => new Date(e.data.ends_at ?? e.data.starts_at).getTime() >= now);
-  return limit ? upcoming.slice(0, limit) : upcoming;
-}
-
+/** An Events entry: an event with a page of its own (the event lists come from the Google Calendar). */
 export function getEvent(slug: string) {
   return one('events', slug);
 }

@@ -3,15 +3,16 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import { mainNav } from '../i18n/nav';
 import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
-import { listPosts, listUpcomingEvents } from '../lib/content';
-import { formatDate, isoDate } from '../lib/format';
+import CalendarEvents from '../components/CalendarEvents.astro';
+import { listCalendarEvents } from '../lib/calendar';
+import { listPosts } from '../lib/content';
 
 const t = useTranslations(defaultLocale);
 const donate = mainNav.find((i) => i.key === 'nav.donate');
 
 const [latestPosts, nextEvents] = await Promise.all([
   listPosts(undefined, 3),
-  listUpcomingEvents(undefined, 3),
+  listCalendarEvents(3),
 ]);
 ---
 
@@ -38,23 +39,7 @@ const [latestPosts, nextEvents] = await Promise.all([
 
   <section aria-labelledby="events-heading">
     <h2 id="events-heading">{t('nav.events')}</h2>
-    {
-      nextEvents.length === 0 ? (
-        <p>{t('events.empty')}</p>
-      ) : (
-        <ul role="list" class="card-list">
-          {nextEvents.map((e) => (
-            <li>
-              <h3><a href={`/events/${e.id}`}>{e.data.title}</a></h3>
-              <p>
-                <time datetime={isoDate(e.data.starts_at)}>{formatDate(e.data.starts_at, 'dateTime')}</time>
-                {e.data.location_name ? ` · ${e.data.location_name}` : ''}
-              </p>
-            </li>
-          ))}
-        </ul>
-      )
-    }
+    <CalendarEvents events={nextEvents} compact />
     <p><a href="/events">{t('action.viewAll')} →</a></p>
   </section>
 

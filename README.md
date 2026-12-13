@@ -54,7 +54,7 @@ types). To start over, stop the dev server and delete `.wrangler/state/`.
 | `npm run preview` | Build, then serve on the real Workers runtime |
 | `npm run deploy`  | Build, then `wrangler deploy`                 |
 | `npm run typecheck` | `astro check` for the site, `tsc` for `tools/` |
-| `npm test`        | Unit tests: date formatting, PDF links, the EmDash seed, Lighthouse budget rules |
+| `npm test`        | Unit tests: date formatting, PDF links, the calendar feed (recurring, moved and cancelled events), the EmDash seed, Lighthouse budget rules |
 | `npm run check`   | Biome lint + format (warnings fail); `npm run fix` applies safe fixes |
 | `npm run smoke`   | Playwright through every page with axe, light/dark, phone/desktop (`SMOKE_BROWSER=firefox\|webkit` for the others) |
 | `npm run lighthouse` | Lighthouse budgets on every kind of page, phone and desktop |
@@ -87,8 +87,15 @@ matches. CI checks that the seed applies to an empty database.
   copy. Paste or retype the document's text into "Text of the document".
 - **Pages** with the slugs `about`, `get-involved` and `voting-info` fill the
   pages of those names; any other published page lives at `/{slug}`.
-- The `/events` page lists upcoming events from the CMS and embeds the
-  committee's Google Calendar (URL in [`src/lib/site.ts`](src/lib/site.ts)).
+- **Events are entered in the committee's Google Calendar**, not in EmDash.
+  The site reads the calendar's public feed on the server
+  ([`src/lib/calendar.ts`](src/lib/calendar.ts)), keeps it for ten minutes, and
+  lists the next 60 days on `/events` and the next three on the homepage, in
+  Arizona time. `/events` also offers the full Google Calendar behind a "Show"
+  toggle, so Google's frame and cookies load only on request. The calendar's
+  address is in [`src/lib/site.ts`](src/lib/site.ts); the calendar must stay public.
+  The EmDash **Events** collection remains for an event that needs a page of its
+  own (`/events/{slug}`); its entries don't appear in the lists.
 - All dates render in `America/Phoenix` ([`src/lib/format.ts`](src/lib/format.ts)).
 - Add alt text to every image in the media library. EmDash can't make it
   required the way Keystatic did, so this is up to editors.
@@ -204,6 +211,5 @@ turn on EmDash's i18n for that locale. English URLs don't change.
 - Mailchimp newsletter signup (needs an API key from the Mailchimp admin)
 - Contact form backend: an Astro API route + Cloudflare Turnstile
 - Officials directory page
-- Google Calendar embed URL ([`src/lib/site.ts`](src/lib/site.ts))
 - `public/_headers` with CSP / `X-Frame-Options` / etc.
 - A broken-link check

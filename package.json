@@ -14,7 +14,7 @@
     "preview": "astro build && astro preview",
     "deploy": "astro build && wrangler deploy",
     "typecheck": "astro check && tsc -p tools",
-    "test": "node tools/test-format.ts && node tools/test-files.ts && node tools/test-seed.ts && node tools/test-lighthouse-budgets.ts",
+    "test": "node tools/test-format.ts && node tools/test-files.ts && node tools/test-calendar.ts && node tools/test-seed.ts && node tools/test-lighthouse-budgets.ts",
     "smoke": "node tools/smoke.ts",
     "lighthouse": "node tools/lighthouse.ts",
     "check": "biome ci --error-on-warnings",
@@ -29,6 +29,7 @@
     "@emdash-cms/cloudflare": "^1.7.1",
     "astro": "^7.3.1",
     "emdash": "^1.7.1",
+    "ical.js": "^2.2.1",
     "kysely": "^0.29.9",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"

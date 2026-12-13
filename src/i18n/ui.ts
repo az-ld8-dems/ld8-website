@@ -43,7 +43,10 @@ export const ui = {
     'contact.required': 'required',
     'contact.emailHint': 'We’ll only use this to reply to you.',
 
-    'events.empty': 'No upcoming events are posted yet.',
+    'events.empty': 'No events on the calendar in the next two months.',
+    'events.unavailable': 'The calendar couldn’t be loaded right now.',
+    'events.allDay': 'All day',
+    'events.map': 'Map',
     'events.upcoming': 'Upcoming events',
     'events.calendar': 'Calendar',
     'events.calendarTitle': 'Arizona LD8 Democrats Google Calendar',
