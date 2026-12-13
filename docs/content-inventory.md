@@ -35,7 +35,7 @@ suggested place in the new one. Nothing here has been entered into EmDash yet.
 | Old page | Suggestion | Notes |
 |---|---|---|
 | Volunteer + "Volunteer Opportunities" table | Keep → Get Involved | Seven roles. The "Volunteer at the polls" links need updating each cycle. |
-| Become a Precinct Committee Person + "PC Responsibilities" table | Keep → own page `/become-a-pc` | The strongest page on the site. It says LD8 has **57** precincts; our tracker list has 56. **Decided:** settle the count when the precinct map is filled in, then fix this page. |
+| Become a Precinct Committee Person + "PC Responsibilities" table | Keep → own page `/become-a-pc` | The strongest page on the site. It says LD8 has **57** precincts; our tracker list has 56. **Settled** by the County's 2026 data: 57 precincts with voters (the tracker list is missing Tres, #848), plus NVP 21, which has none. The new page says "dozens", which stays true. |
 | Committees | Merge → Get Involved | See above. |
 | PC Resources | Rewrite → own page `/pc-resources` | Useful, but has pasted Word styling, "Coming soon" placeholders, and names a former chair (Steven Jackson). It also mentions Slack and turf requests. **Decided:** public for now; revisit later. Remove the former chair's name. |
 | Turf List Request Form (+ "google" copy) | Rewrite → part of PC Resources | The form needs a new home: a Google Form, or our own contact form once it exists. |
