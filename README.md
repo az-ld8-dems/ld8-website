@@ -139,8 +139,26 @@ Agents can't push under `.github/workflows/`, so workflow changes are drafted in
    real domain, not a `workers.dev` URL.
 4. Invite the other editors from the admin (**Users**).
 
-EmDash applies its own database migrations on the first request after each
-deploy, so deploys need no migration step.
+### Database migrations
+
+EmDash is meant to apply its own database migrations on the first request after
+a deploy. On the first production deploy it didn't, and every page answered
+`503 Database migrations are required`. When that happens, apply them from your
+own terminal, in a checkout of `main`:
+
+```bash
+npm ci && npm run build          # writes .emdash/migrations.json, the list to apply
+npx wrangler login
+TOKEN="$(npx wrangler auth token 2>/dev/null | tail -n 1)"   # last line only: the first is wrangler's banner
+CLOUDFLARE_ACCOUNT_ID=<account id> CLOUDFLARE_API_TOKEN="$TOKEN" npx emdash migrate --status --wrangler-config wrangler.jsonc
+CLOUDFLARE_ACCOUNT_ID=<account id> CLOUDFLARE_API_TOKEN="$TOKEN" npx emdash migrate --wrangler-config wrangler.jsonc
+unset TOKEN
+```
+
+`npx wrangler whoami` shows the account ID. If `--status` reports a lock held
+by a failed attempt, add `--take-over-lock=<the id it shows>` to the second
+command. `emdash migrate` finds the database through `database_id` in
+`wrangler.jsonc`.
 
 ### Moving from the demo domain to azld8dems.org
 

@@ -15,10 +15,9 @@
     "binding": "ASSETS"
   },
 
-  // EmDash content (D1) and media (R2). `wrangler deploy` creates both on the
-  // first deploy if they don't exist; the database_id is filled in after that
-  // (see README → Deployment) so CI can run `emdash migrate` against it.
-  "d1_databases": [{ "binding": "DB", "database_name": "azld8dems" }],
+  // EmDash content (D1) and media (R2). The database ID lets `emdash migrate`
+  // find the production database (README → Deployment). IDs are not secrets.
+  "d1_databases": [{ "binding": "DB", "database_name": "azld8dems", "database_id": "2de31362-c631-41b6-8f59-ce5e63e0eb80" }],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "azld8dems-media" }],
 
   // Astro sessions (the Cloudflare adapter adds this binding). Named by ID because
