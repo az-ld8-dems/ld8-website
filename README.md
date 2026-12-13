@@ -126,7 +126,11 @@ about a megabyte of script.
 #### The street map (from your own terminal)
 
 The street map is a cut of the [Protomaps](https://protomaps.com) basemap (OpenStreetMap data), kept in the media bucket as
-`tiles/ld8.pmtiles`. R2's free allowance is per account, so it costs nothing extra.
+`tiles/ld8.pmtiles`. R2's free allowance is per account, so it costs nothing extra. Once
+[`street-map.yml`](ci-proposed/street-map.yml) is in `.github/workflows/`, it refreshes the file on January 10 and July 10
+(or from Actions > street map > Run workflow) with the same steps; these are for doing it by hand.
+`node tools/street-map.ts box` prints the box, from LD8's outline and the margin the map allows
+([`src/lib/map-area.ts`](src/lib/map-area.ts)).
 
 1. Install the [`pmtiles` command-line tool](https://github.com/protomaps/go-pmtiles/releases), find the newest build's
    filename at https://maps.protomaps.com/builds (daily builds are kept for a week), and cut the box the map may show (LD8 and
@@ -138,6 +142,7 @@ pmtiles extract https://build.protomaps.com/YYYYMMDD.pmtiles ld8.pmtiles --bbox=
 ```
 
    A few tens of megabytes is normal. If it's much more, lower `--maxzoom`: the streets just get blurrier past it.
+   `node tools/street-map.ts check ld8.pmtiles` checks the cut: its format, zoom levels, size and area.
 
 2. Upload it:
 
@@ -159,6 +164,13 @@ two disagree. It's public geometry, so the file is committed. Run it again when 
 ```bash
 node tools/fetch-precincts.ts
 ```
+
+Once [`precinct-check.yml`](ci-proposed/precinct-check.yml) is in `.github/workflows/`, it does this on the 3rd of each
+month and compares the result with the committed file ([`tools/precinct-updates.ts`](tools/precinct-updates.ts)). It never
+changes `main` itself. If a precinct changed, it opens a pull request on the branch `precinct-data-update` listing what
+changed, for a person to check and merge. If the County has published a newer precincts layer (each redraw is a new layer,
+named by year), it opens an issue: point `PRECINCT_LAYER` in [`tools/lib/precinct-sources.ts`](tools/lib/precinct-sources.ts)
+at it once it takes effect.
 
 The lookup ([`src/lib/precincts.ts`](src/lib/precincts.ts)) finds the precinct a point is in, with no outside service.
 
