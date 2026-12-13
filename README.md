@@ -96,9 +96,10 @@ matches. CI checks that the seed applies to an empty database.
 
 ## Deployment (Cloudflare Workers)
 
-Merging to `main` deploys ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)).
-Pull requests run the type check, the build, and the seed check
-([`ci.yml`](.github/workflows/ci.yml)). Worker config is
+Merging to `main` deploys (`.github/workflows/deploy.yml`). Pull requests run
+the type check, the build, and the seed check (`.github/workflows/ci.yml`).
+Agents can't push under `.github/workflows/`, so workflow changes are drafted in
+[`ci-proposed/`](ci-proposed/) and moved into place by a maintainer. Worker config is
 [`wrangler.jsonc`](wrangler.jsonc): the custom domain, D1 (`DB`), R2
 (`MEDIA`) and a cron trigger for scheduled publishing.
 
