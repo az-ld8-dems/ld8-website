@@ -107,7 +107,7 @@ The pages, officials and documents carried over from the old site are files in
 [`content/`](content/), one per entry: a short front matter block, then the body
 in Markdown, which EmDash turns into rich text. Documents name their PDF on the
 old site (`pdf:`); the loader downloads each one once (into `.cache/`) and
-uploads it to the media library. What was kept, changed and dropped, and why, is
+uploads it to the media library; officials' headshots (`photo:`) the same way. What was kept, changed and dropped, and why, is
 in [`docs/content-inventory.md`](docs/content-inventory.md).
 
 From your own terminal:

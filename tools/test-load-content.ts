@@ -9,13 +9,14 @@ const root = new URL('../', import.meta.url).pathname;
 const official = parseEntry(
   'officials',
   'pat-example',
-  '---\ntitle: Pat Example\noffice: Sample Senator\nsort_order: 10\nlinks:\n  - Website | https://example.org/pat\n  - X | https://example.org/x\n---\nA made-up bio.\n',
+  '---\ntitle: Pat Example\noffice: Sample Senator\nsort_order: 10\nphoto: https://example.org/pat.jpg\nlinks:\n  - Website | https://example.org/pat\n  - X | https://example.org/x\n---\nA made-up bio.\n',
 );
 assert.deepEqual(official, {
   collection: 'officials',
   slug: 'pat-example',
   draft: false,
   pdf: null,
+  photo: 'https://example.org/pat.jpg',
   data: {
     title: 'Pat Example',
     office: 'Sample Senator',
@@ -62,6 +63,7 @@ for (const collection of ['pages', 'officials', 'documents'] as const) {
       if (field.type === 'integer') assert.ok(Number.isInteger(value), `${where}: ${key} is not a whole number`);
     }
     if (entry.pdf) assert.match(entry.pdf, /^https:\/\/\S+\.pdf$/, `${where}: pdf is not a PDF address`);
+    if (entry.photo) assert.match(entry.photo, /^https:\/\/\S+\.(jpe?g|png|webp)$/, `${where}: photo is not an image address`);
     count++;
   }
 }
