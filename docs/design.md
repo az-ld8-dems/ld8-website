@@ -6,8 +6,9 @@ Warm paper ground, ink text, the logo blue `brand` (#1f497d) as the voice, Sonor
 desert gold `sun` for decoration only, Barlow Condensed headings and Public Sans body. Light and dark follow the browser setting
 (`prefers-color-scheme`); there is no theme switch, because the public pages run no JavaScript.
 
-The tracker also uses Frostline (avi.me's design system) for components LD8 lacks. This site does not, yet: whether the precinct map
-page vendors Frostline's Sheet, Field and Banner is decided with the map (precinct finder PR 3). So the token names here are LD8's
+The tracker also uses Frostline (avi.me's design system) for components LD8 lacks. This site does not: the precinct map (finder PR 3)
+needed nothing Frostline has that the site lacked. Its answer is the LD8 card, its list a plain `.field` select, its notices short
+muted lines, and it opens no dialog or sheet, so it uses no Frostline component and no Frostline script. So the token names here are LD8's
 own, unprefixed (`--accent` is copper, `--surface` is the panel color), unlike the tracker, which renames those two to make room for
 Frostline's. If Frostline comes in, rename them as the tracker does (`--ld8-accent`, `--ld8-surface`) and add its alias block.
 
@@ -27,6 +28,8 @@ Frostline's. If Frostline comes in, rename them as the tracker does (`--ld8-acce
 | Card: hairline `border`, `radius-lg`, `surface-raised`, `shadow-card`, Barlow h3 title, muted text | LD8 EventCard / card | `.card` in `global.css`; home news, the finder's answer |
 | Footer: `surface` panel, small text, Barlow headings, then a `deep` band holding the legal disclaimer | LD8 Footer | `Footer.astro` |
 | Form fields: 2px `border-strong`, `radius`, `surface-raised`, 44px (48px on touch) | LD8 NewsletterForm input | `.field` in `global.css`; contact and the finder |
+| Select arrow (`appearance: none` removes the native one): a chevron in `ink`, light and dark | ours | `.field select` in `global.css` |
+| The precinct map: precinct lines in `ink`, the answer outlined and filled in `brand`, the pin in `accent` on a `surface-raised` ring, LD8's edge dashed; the street map is Protomaps' light or dark flavor by `prefers-color-scheme` | ours (the design system has no map); the colors are its tokens, read at run time | `src/scripts/precinct-map.ts`, `.finder-map` in `find-your-precinct.astro` |
 | Event list, document list, officials list, the finder's facts | ours (the design system has none); built from its tokens | the pages' scoped styles |
 
 ## Tokens

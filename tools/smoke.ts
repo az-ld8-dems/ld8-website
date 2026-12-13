@@ -316,7 +316,9 @@ try {
   where = 'finder map: the list';
   const before = mapPage.url();
   await mapPage.getByLabel('Precinct', { exact: true }).selectOption({ index: 2 });
-  const listed = (await mapPage.getByLabel('Precinct', { exact: true }).locator('option:checked').textContent())?.trim().replace(/ \(\d+\)$/, '');
+  const listed = (await mapPage.getByLabel('Precinct', { exact: true }).locator('option:checked').textContent())
+    ?.trim()
+    .replace(/ \(\d+\)$/, '');
   await mapPage.getByRole('button', { name: 'Show precinct' }).click();
   await mapPage.waitForTimeout(500);
   expect(where, (await heading()) === `Precinct: ${listed}`, `the heading is "${await heading()}", expected ${listed}`);
