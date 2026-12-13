@@ -91,6 +91,11 @@
       "fields": [
         { "slug": "title", "label": "Name", "type": "string", "required": true },
         { "slug": "office", "label": "Office / title", "type": "string", "required": true },
+        {
+          "slug": "congressional_district",
+          "label": "Congressional district (U.S. Representatives only; leave empty for everyone else)",
+          "type": "integer"
+        },
         { "slug": "sort_order", "label": "Sort order (lower first)", "type": "integer", "defaultValue": 100 },
         { "slug": "photo", "label": "Photo", "type": "image" },
         {

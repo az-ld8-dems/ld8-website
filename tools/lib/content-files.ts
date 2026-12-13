@@ -42,7 +42,7 @@ export function parseEntry(collection: Collection, slug: string, text: string): 
     if (key === 'draft') draft = value === 'true';
     else if (key === 'pdf') pdf = value;
     else if (key === 'photo') photo = value;
-    else if (key === 'sort_order') data[key] = Number(value);
+    else if (key === 'sort_order' || key === 'congressional_district') data[key] = Number(value);
     else data[key] = value;
   }
   if (links.length > 0) data.links = links;
