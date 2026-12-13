@@ -110,7 +110,7 @@ Merging to `main` deploys (`.github/workflows/deploy.yml`). Pull requests run
 every check above, with the smoke test in Chromium, Firefox and WebKit
 (`.github/workflows/ci.yml`).
 Agents can't push under `.github/workflows/`, so workflow changes are drafted in
-[`ci-proposed/`](ci-proposed/) and moved into place by a maintainer. Worker config is
+`ci-proposed/` and moved into place by a maintainer. Worker config is
 [`wrangler.jsonc`](wrangler.jsonc): the custom domain, D1 (`DB`), R2
 (`MEDIA`) and a cron trigger for scheduled publishing.
 
