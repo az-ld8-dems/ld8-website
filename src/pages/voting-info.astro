@@ -1,20 +1,13 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
+import CmsPage from '../components/CmsPage.astro';
 import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
 
 const t = useTranslations(defaultLocale);
 ---
 
-<BaseLayout
-  title={t('nav.votingInfo')}
-  description="How to register, check your registration, request an early ballot, and find your polling place in Arizona Legislative District 8."
-  narrow
->
-  <h1>{t('nav.votingInfo')}</h1>
-  <p>
-    Placeholder. This page will pull from a Pages entry
-    (slug <code>voting-info</code>) covering registration, early/mail voting,
-    ID requirements, and key dates.
-  </p>
-</BaseLayout>
+<CmsPage
+  slug="voting-info"
+  fallbackTitle={t('nav.votingInfo')}
+  fallbackDescription="How to register, check your registration, request an early ballot, and find your polling place in Arizona Legislative District 8."
+/>

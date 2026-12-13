@@ -1,0 +1,62 @@
+---
+// A document as a readable HTML page, with its PDF to download. The HTML is the
+// accessible version (screen readers, search, phones); the PDF is the official copy.
+import { decodeSlug } from 'emdash';
+import { PortableText } from 'emdash/ui';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { defaultLocale } from '../../i18n/config';
+import { useTranslations } from '../../i18n/utils';
+import { fileSize, fileUrl, getDocument } from '../../lib/content';
+import { documentCategoryLabels, formatDate } from '../../lib/format';
+
+const t = useTranslations(defaultLocale);
+const slug = decodeSlug(Astro.params.slug);
+const doc = slug ? await getDocument(slug) : null;
+if (!doc) return Astro.rewrite('/404');
+const d = doc.data;
+const pdf = fileUrl(d.pdf);
+const size = fileSize(d.pdf?.size);
+---
+
+<BaseLayout title={d.title} description={d.excerpt} narrow>
+  <article>
+    <p class="doc__category">{documentCategoryLabels[d.category] ?? documentCategoryLabels.other}</p>
+    <h1>{d.title}</h1>
+    {d.document_date && <p class="doc__date">{formatDate(d.document_date)}</p>}
+
+    {
+      pdf && (
+        <p>
+          <a class="button" href={pdf} download>
+            {t('documents.downloadPdf')}{size && ` (${size})`}
+          </a>
+        </p>
+      )
+    }
+
+    {
+      d.content ? (
+        <div class="prose">
+          <PortableText value={d.content} />
+        </div>
+      ) : (
+        pdf && <p>{t('documents.pdfOnly')}</p>
+      )
+    }
+  </article>
+  <p><a href="/documents">← {t('action.backToDocuments')}</a></p>
+</BaseLayout>
+
+<style>
+  .doc__category {
+    margin: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: var(--step--1);
+    font-weight: 700;
+    color: var(--color-accent);
+  }
+  .doc__date {
+    color: var(--color-muted);
+  }
+</style>

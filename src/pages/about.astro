@@ -1,33 +1,13 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
+import CmsPage from '../components/CmsPage.astro';
 import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
-import { getPage } from '../lib/content';
-import { renderMarkdoc } from '../lib/markdoc';
 
 const t = useTranslations(defaultLocale);
-
-// Renders the `about` entry from the Pages collection once a volunteer creates
-// it in Keystatic. Until then, the placeholder below is shown.
-const page = await getPage('about');
-const bodyHtml = page ? await renderMarkdoc(page.body) : null;
 ---
 
-<BaseLayout
-  title={page?.title ?? t('nav.about')}
-  description={page?.description ?? undefined}
-  narrow
->
-  <h1>{page?.title ?? t('nav.about')}</h1>
-
-  {
-    bodyHtml ? (
-      <div class="prose" set:html={bodyHtml} />
-    ) : (
-      <p>
-        Placeholder. Create a Pages entry with the slug <code>about</code> in the
-        <a href="/keystatic">content admin</a> and its content will render here.
-      </p>
-    )
-  }
-</BaseLayout>
+<CmsPage
+  slug="about"
+  fallbackTitle={t('nav.about')}
+  fallbackDescription="Who we are: the Arizona Legislative District 8 Democratic Committee."
+/>

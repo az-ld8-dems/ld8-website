@@ -3,11 +3,10 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import { defaultLocale } from '../../i18n/config';
 import { useTranslations } from '../../i18n/utils';
 import { listPosts } from '../../lib/content';
+import { formatDate, isoDate } from '../../lib/format';
 
 const t = useTranslations(defaultLocale);
 const posts = await listPosts();
-
-const dateFmt = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' });
 ---
 
 <BaseLayout
@@ -18,21 +17,18 @@ const dateFmt = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' });
 
   {
     posts.length === 0 ? (
-      <p>
-        {t('news.empty')} Add one in the <a href="/keystatic">content admin</a>.
-      </p>
+      <p>{t('news.empty')}</p>
     ) : (
       <ul role="list" class="post-list">
         {posts.map((p) => (
           <li class="post-list__item">
             <p class="post-list__date">
-              <time datetime={p.entry.publishDate}>
-                {dateFmt.format(new Date(p.entry.publishDate))}
-              </time>
+              <time datetime={isoDate(p.data.publishedAt)}>{formatDate(p.data.publishedAt)}</time>
             </p>
-            {/* TODO: link to /news/[slug] once detail routes are built. */}
-            <h2 class="post-list__title">{p.entry.title}</h2>
-            <p>{p.entry.summary}</p>
+            <h2 class="post-list__title">
+              <a href={`/news/${p.id}`}>{p.data.title}</a>
+            </h2>
+            {p.data.excerpt && <p>{p.data.excerpt}</p>}
           </li>
         ))}
       </ul>

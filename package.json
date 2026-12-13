@@ -19,10 +19,10 @@
   "dependencies": {
     "@astrojs/cloudflare": "^14.3.0",
     "@astrojs/react": "^6.0.5",
-    "@keystatic/astro": "^6.0.0",
-    "@keystatic/core": "^0.6.9",
-    "@markdoc/markdoc": "^0.4.0",
+    "@emdash-cms/cloudflare": "^1.7.1",
     "astro": "^7.3.1",
+    "emdash": "^1.7.1",
+    "kysely": "^0.29.9",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },

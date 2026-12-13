@@ -1,20 +1,13 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
+import CmsPage from '../components/CmsPage.astro';
 import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
 
 const t = useTranslations(defaultLocale);
 ---
 
-<BaseLayout
-  title={t('nav.getInvolved')}
-  description="Ways to volunteer, become a Precinct Committeeperson, and support Democrats in Arizona Legislative District 8."
-  narrow
->
-  <h1>{t('nav.getInvolved')}</h1>
-  <p>
-    Placeholder. This page will pull from a Pages entry
-    (slug <code>get-involved</code>) and link to volunteer sign-up, the PC
-    application, and upcoming <a href="/events">events</a>.
-  </p>
-</BaseLayout>
+<CmsPage
+  slug="get-involved"
+  fallbackTitle={t('nav.getInvolved')}
+  fallbackDescription="Ways to volunteer, become a Precinct Committeeperson, and support Democrats in Arizona Legislative District 8."
+/>

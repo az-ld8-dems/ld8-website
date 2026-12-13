@@ -3,11 +3,10 @@
  *
  * Consumed by:
  *   - astro.config.mjs  → Astro's i18n routing
- *   - keystatic.config.ts → one parallel collection set per locale
  *   - src/i18n/*        → UI string lookup + path helpers
  *
- * To add Spanish later: add `'es'` here, run the site, and Keystatic will show
- * `Posts (es)` etc. writing to `src/content/posts/es/`. English URLs never move.
+ * To add Spanish later: add `'es'` here and to EmDash's i18n config; entries get
+ * an `es` translation in the admin. English URLs never move.
  */
 export const locales = ['en'] as const;
 

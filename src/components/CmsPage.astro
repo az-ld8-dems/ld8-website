@@ -1,0 +1,40 @@
+---
+/**
+ * A page whose body comes from an EmDash "Pages" entry, with a fallback shown
+ * until a volunteer creates that entry in the admin (/_emdash/admin).
+ */
+import { PortableText } from 'emdash/ui';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getPage } from '../lib/content';
+
+interface Props {
+  slug: string;
+  /** Title and description used until the entry exists. */
+  fallbackTitle: string;
+  fallbackDescription?: string;
+}
+
+const { slug, fallbackTitle, fallbackDescription } = Astro.props;
+const page = await getPage(slug);
+const title = page?.data.title || fallbackTitle;
+---
+
+<BaseLayout title={title} description={page?.data.excerpt || fallbackDescription} narrow>
+  <h1>{title}</h1>
+  <slot name="before" />
+  {
+    page?.data.content ? (
+      <div class="prose">
+        <PortableText value={page.data.content} />
+      </div>
+    ) : (
+      <slot>
+        <p>
+          This page will show the <code>{slug}</code> entry from Pages once it is
+          published in the <a href="/_emdash/admin">content admin</a>.
+        </p>
+      </slot>
+    )
+  }
+  <slot name="after" />
+</BaseLayout>

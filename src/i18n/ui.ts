@@ -2,7 +2,7 @@ import type { Locale } from './config';
 
 /**
  * All user-facing chrome strings (nav, buttons, footer, form labels).
- * Page/collection *content* lives in Keystatic — this file is only the
+ * Page/collection *content* lives in EmDash — this file is only the
  * scaffolding around it. Add a locale by adding a sibling key to `en`.
  */
 export const ui = {
@@ -19,6 +19,7 @@ export const ui = {
     'nav.events': 'Events',
     'nav.votingInfo': 'Voting Info',
     'nav.news': 'News',
+    'nav.documents': 'Documents',
     'nav.contact': 'Contact',
     'nav.donate': 'Donate',
 
@@ -32,6 +33,8 @@ export const ui = {
     'action.viewAll': 'View all',
     'action.rsvp': 'RSVP',
     'action.backToNews': 'Back to News',
+    'action.backToEvents': 'Back to Events',
+    'action.backToDocuments': 'Back to Documents',
 
     'contact.intro':
       'Send us a message and a committee volunteer will follow up with you.',
@@ -43,6 +46,16 @@ export const ui = {
     'contact.emailHint': 'We’ll only use this to reply to you.',
 
     'events.empty': 'No upcoming events are posted yet.',
+    'events.upcoming': 'Upcoming events',
+    'events.calendar': 'Calendar',
+    'events.calendarTitle': 'Arizona LD8 Democrats Google Calendar',
+    'events.openCalendar': 'Open the calendar in Google Calendar',
+    'events.when': 'When',
+    'events.where': 'Where',
+
+    'documents.empty': 'No documents are posted yet.',
+    'documents.downloadPdf': 'Download PDF',
+    'documents.pdfOnly': 'This document is available as a PDF.',
     'news.empty': 'No posts yet.',
   },
 } as const satisfies Record<Locale, Record<string, string>>;

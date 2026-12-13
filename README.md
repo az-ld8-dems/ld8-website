@@ -1,15 +1,14 @@
 # azld8dems.org
 
-Static site for the **Arizona LD8 Democratic Committee**, replacing the old
-WordPress/Elementor site.
+Website for the **Arizona LD8 Democratic Committee**, replacing the old
+WordPress/Elementor site. The board demo runs at <https://azld8cures.com>.
 
-- **Framework:** [Astro](https://astro.build) — every public page is prerendered
-  to static HTML; only the Keystatic admin + OAuth routes run on demand.
-- **CMS:** [Keystatic](https://keystatic.com) in **GitHub storage mode**.
-  Volunteers sign in with GitHub and edits are committed to this repo.
-- **Hosting:** Cloudflare Workers with static assets (`@astrojs/cloudflare` v14
-  adapter). One Worker serves the prerendered pages and the on-demand
-  `/keystatic` routes.
+- **Framework:** [Astro](https://astro.build), server-rendered on Cloudflare
+  Workers (`@astrojs/cloudflare` adapter).
+- **CMS:** [EmDash](https://docs.emdashcms.com), built into the site. Content
+  lives in **D1**, uploads (images, PDFs) in **R2**. Editors sign in at
+  `/_emdash/admin` with a passkey; no GitHub account needed. Edits show up on
+  the next page load, with no rebuild.
 - **Styling:** hand-written CSS. Design tokens in
   [`src/styles/tokens.css`](src/styles/tokens.css); component styles use Astro
   scoped `<style>` blocks. Mobile-first.
@@ -21,39 +20,30 @@ WordPress/Elementor site.
 ## Prerequisites
 
 - Node 24.20+ (`.nvmrc` pins it)
-- A GitHub account that is a member of the org owning this repo
-- A Cloudflare account (for deploy)
+- For deploys: the Cloudflare account that holds the site's domain
 
 > **TypeScript stays on 5.x.** TS 7 (the native compiler) is GA but doesn't yet
-> expose the programmatic API `astro check` needs — it hard-fails on 7. Bump when
+> expose the programmatic API `astro check` needs. Bump when
 > [withastro/roadmap#1321](https://github.com/withastro/roadmap/discussions/1321)
-> ships. Every other dependency is on its current major.
+> ships.
 
 ## Local development
 
 ```bash
 npm install
-cp .env.example .env             # build-time vars (Keystatic values — see below)
-cp .dev.vars.example .dev.vars   # same secrets, for the Worker runtime locally
+npx emdash secrets generate --write .env   # EMDASH_ENCRYPTION_KEY
+cp .env .dev.vars                          # same key, for the local Worker runtime
 npm run dev
 ```
 
-- Site: <http://127.0.0.1:4321>
-- Content admin: <http://127.0.0.1:4321/keystatic>
+- Site: <http://localhost:4321>
+- Content admin: <http://localhost:4321/_emdash/admin>. The first visit runs
+  the setup wizard (site title, your name and email, then a passkey).
 
-Without those filled in, the site still builds and runs — the admin UI just
-can't authenticate with GitHub.
-
-> `astro dev` and the production build both run on Cloudflare's `workerd`
-> runtime now (adapter v14). Prerendering is pinned to Node
-> (`prerenderEnvironment: 'node'` in `astro.config.mjs`) because the build-time
-> content read needs `node:fs`.
->
-> `workerd` is ESM-only, and Keystatic's API-route dependency chain still pulls
-> in a few CJS-only packages (`cookie`, …). `astro.config.mjs` pre-bundles them
-> (`vite.optimizeDeps.include`) so `astro dev` doesn't throw
-> `exports is not defined` on `/api/keystatic/*`. Remove that block once Keystatic
-> ships an ESM-clean server build.
+`astro dev` runs on Cloudflare's `workerd` runtime with a local D1 database and
+R2 bucket under `.wrangler/state/`. On the first request EmDash creates its
+tables and applies [`.emdash/seed.json`](.emdash/seed.json) (the content
+types). To start over, stop the dev server and delete `.wrangler/state/`.
 
 ## Scripts
 
@@ -67,101 +57,85 @@ can't authenticate with GitHub.
 
 ---
 
-## Keystatic + GitHub OAuth setup
+## Content model
 
-Content is edited by volunteers, so Keystatic runs in **GitHub mode** from the
-start (not local mode). This needs a **GitHub App** on the org.
+Defined in [`.emdash/seed.json`](.emdash/seed.json), applied once when a site is
+set up. After that, change content types in the admin (**Content Types**) or
+with EmDash's schema tools, and keep the seed file in step so a fresh site
+matches. CI checks that the seed applies to an empty database.
 
-### 1. Create the GitHub App
+| Collection  | URL                 | Fields                                                                 |
+| ----------- | ------------------- | ---------------------------------------------------------------------- |
+| `posts`     | `/news/{slug}`      | title, summary, hero image, body                                       |
+| `events`    | `/events/{slug}`    | title, type, starts/ends (Arizona time), location, address, link, description |
+| `documents` | `/documents/{slug}` | title, category, date, summary, **PDF**, text of the document          |
+| `officials` | (not routed yet)    | name, office, sort order, photo, links, bio                            |
+| `pages`     | `/{slug}`           | title, description, body                                               |
 
-Org → **Settings → Developer settings → GitHub Apps → New GitHub App**
+- **Documents** are shown as an HTML page (readable on a phone, by a screen
+  reader, and by search engines) with a "Download PDF" button for the official
+  copy. Paste or retype the document's text into "Text of the document".
+- **Pages** with the slugs `about`, `get-involved` and `voting-info` fill the
+  pages of those names; any other published page lives at `/{slug}`.
+- The `/events` page lists upcoming events from the CMS and embeds the
+  committee's Google Calendar (URL in [`src/lib/site.ts`](src/lib/site.ts)).
+- All dates render in `America/Phoenix` ([`src/lib/format.ts`](src/lib/format.ts)).
+- Add alt text to every image in the media library. EmDash can't make it
+  required the way Keystatic did, so this is up to editors.
 
-- **Homepage URL:** `https://azld8dems.org`
-- **Callback URL:** add both
-  - `http://127.0.0.1:4321/api/keystatic/github/oauth/callback`
-  - `https://azld8dems.org/api/keystatic/github/oauth/callback`
-- **Request user authorization (OAuth) during installation:** on
-- **Webhook:** off
-- **Permissions → Repository:**
-  - Contents: **Read and write**
-  - Metadata: **Read-only**
-  - Pull requests: **Read and write**
-- **Where can this GitHub App be installed:** Only on this account
+## Importing the old WordPress site
 
-Create it, then **Install** it on the org and grant it access to this repo.
-
-### 2. Collect the values
-
-From the App's settings page:
-
-- **Client ID** → `KEYSTATIC_GITHUB_CLIENT_ID`
-- **Generate a client secret** → `KEYSTATIC_GITHUB_CLIENT_SECRET`
-- The App's public slug (last segment of `github.com/apps/<slug>`) →
-  `PUBLIC_KEYSTATIC_GITHUB_APP_SLUG`
-- `KEYSTATIC_SECRET` → generate: `openssl rand -hex 32`
-
-For local dev put the three server secrets in **both** `.env` (build time) and
-`.dev.vars` (Worker runtime); `PUBLIC_KEYSTATIC_GITHUB_APP_SLUG` only needs to be
-in `.env`. **Never commit any of them** — this repo is public.
-
-### 3. Point Keystatic at the repo
-
-In [`keystatic.config.ts`](keystatic.config.ts), set `GITHUB_REPO` to
-`"<org>/<repo>"`.
-
-### 4. Test the editing flow
-
-1. `npm run dev`
-2. Open `/keystatic`, click **Sign in with GitHub**, authorize the App.
-3. Create a Pages entry with slug `about` — it renders at `/about`.
-4. Confirm the change landed as a commit/PR on GitHub.
+1. On the old site: **Tools → Export → All content**, download the `.xml`.
+2. In the admin: **Import → WordPress**, upload it, review the mapping
+   (WordPress posts → `posts`, pages → `pages`), and import.
+3. The **Copy media** step downloads every image and PDF from the live
+   WordPress site into R2. Keep the old site online until that's done and the
+   pages are checked.
 
 ---
 
 ## Deployment (Cloudflare Workers)
 
-Worker config is [`wrangler.jsonc`](wrangler.jsonc) (`name`, `main` →
-`@astrojs/cloudflare/entrypoints/server`, `assets` → `./dist`).
+Merging to `main` deploys ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)).
+Pull requests run the type check, the build, and the seed check
+([`ci.yml`](.github/workflows/ci.yml)). Worker config is
+[`wrangler.jsonc`](wrangler.jsonc): the custom domain, D1 (`DB`), R2
+(`MEDIA`) and a cron trigger for scheduled publishing.
 
-**First deploy:**
+### One-time setup (from your own terminal)
 
-```bash
-npx wrangler login
-npx wrangler secret put KEYSTATIC_GITHUB_CLIENT_ID
-npx wrangler secret put KEYSTATIC_GITHUB_CLIENT_SECRET
-npx wrangler secret put KEYSTATIC_SECRET
-npm run deploy
-```
+1. **API token.** In the Cloudflare account that holds the domain: My Profile →
+   API Tokens → Create Token → *Edit Cloudflare Workers* template. Check it
+   includes Workers R2 Storage and Workers KV Storage (Edit), add **D1: Edit**,
+   and limit the zone resources to the site's domain.
+2. **GitHub.** Repo → Settings → Environments → New environment `production`,
+   restrict it to the `main` branch, and add secrets `CLOUDFLARE_API_TOKEN` and
+   `CLOUDFLARE_ACCOUNT_ID`.
+3. **First deploy, then set up the admin straight away.**
 
-`PUBLIC_KEYSTATIC_GITHUB_APP_SLUG` is inlined at build time, so it comes from the
-build environment's `.env` / CI env, not a Worker secret.
+   ```bash
+   npx wrangler login
+   npm run deploy
+   npx emdash secrets generate        # copy the key it prints
+   npx wrangler secret put EMDASH_ENCRYPTION_KEY
+   ```
 
-Secrets live **only** in Cloudflare (or your CI secret store) — nothing sensitive
-is committed.
+   The first deploy creates the D1 database and R2 bucket. **Then open
+   `https://<domain>/_emdash/admin` right away and finish the setup wizard:**
+   until someone does, anyone who finds that URL can make themselves the
+   admin. Passkeys are tied to the domain where setup ran, so do it on the
+   real domain, not a `workers.dev` URL.
+4. Invite the other editors from the admin (**Users**).
 
-> Astro sessions are turned off (`session: false` in `astro.config.mjs`), so the
-> adapter does **not** provision a `SESSION` KV namespace. Keystatic auth is
-> cookie-based and unaffected.
+EmDash applies its own database migrations on the first request after each
+deploy, so deploys need no migration step.
 
----
+### Moving from the demo domain to azld8dems.org
 
-## Content model (Keystatic collections)
-
-Each collection is generated once per active locale, e.g. `posts_en`. Files land
-in `content/<collection>/<locale>/<slug>/` — a top-level `content/` dir, not
-`src/content/` (which Astro reserves for its own content collections). They're
-read at build time via `@keystatic/core/reader` in [`src/lib/content.ts`](src/lib/content.ts).
-
-| Collection  | Purpose                              | Key fields                                               |
-| ----------- | ------------------------------------ | -------------------------------------------------------- |
-| `posts`     | News / announcements                 | title, publishDate, draft, summary, heroImage, body      |
-| `events`    | Meetings, candidate events, fairs, … | title, eventType, start/end, location, link, description |
-| `officials` | Elected officials directory          | name, title, order, photo, links[], bio                  |
-| `pages`     | About, Bylaws, PC Resources, …       | title (+ slug), description, updatedDate, body           |
-
-**Alt text is required** wherever an image can be added — the image field is a
-conditional/object where alt text has a min-length rule, so an image can't be
-saved without a description.
+Change the `routes` pattern in `wrangler.jsonc` and `SITE_URL` in
+`astro.config.mjs`, after azld8dems.org's DNS is on Cloudflare. Passkeys made on
+azld8cures.com won't work on azld8dems.org: each editor adds a new passkey after
+the move (or the site is set up fresh there).
 
 ---
 
@@ -175,6 +149,7 @@ Built in from the start:
 - Visible `:focus-visible` outline on everything; a stronger variant on buttons.
 - Design tokens chosen for WCAG AA contrast (ratios noted in `tokens.css`).
 - Contact form uses real `<label for>`, `required`, and `aria-describedby`.
+- Every document has an HTML version, not only a PDF.
 - `prefers-reduced-motion` respected in the reset.
 
 ---
@@ -182,26 +157,24 @@ Built in from the start:
 ## Internationalization
 
 - `src/i18n/config.ts` — the active-locales list (single source of truth,
-  imported by `astro.config.mjs` and `keystatic.config.ts`).
+  imported by `astro.config.mjs`).
 - `src/i18n/ui.ts` — every chrome string (nav, buttons, footer, form labels).
 - `src/i18n/utils.ts` — `useTranslations(locale)`, `getLocaleFromUrl`,
   `localizedPath` (default locale stays unprefixed).
 - `src/i18n/nav.ts` — top-level navigation definition.
 
 Adding a locale = add it to `config.ts`, add a matching block to `ui.ts`,
-populate `content/<collection>/<newlocale>/`. English URLs don't change.
+turn on EmDash's i18n for that locale. English URLs don't change.
 
 ---
 
-## Deferred (not yet wired — intentionally)
+## Not done yet
 
-Being added after the GitHub OAuth editing flow is verified:
-
-- Full content migration from WordPress
-- `/news/[slug]` and `/events/[slug]` detail routes
-- Contact form backend: an Astro API route (`src/pages/api/contact.ts`,
-  `prerender = false`) + Cloudflare Turnstile
+- Precinct finder map (every LD8 precinct outlined; find yours by address)
+- Mailchimp newsletter signup (needs an API key from the Mailchimp admin)
+- Contact form backend: an Astro API route + Cloudflare Turnstile
+- Officials directory page
+- Google Calendar embed URL ([`src/lib/site.ts`](src/lib/site.ts))
 - `public/_headers` with CSP / `X-Frame-Options` / etc.
-- GitHub Actions: Lighthouse CI (a11y/perf thresholds against the Worker
-  preview URL), `lychee` broken-link check
+- Lighthouse CI and a broken-link check
 - `dependabot.yml` (npm + github-actions)
