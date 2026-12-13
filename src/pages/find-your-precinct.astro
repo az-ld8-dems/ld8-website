@@ -1,17 +1,24 @@
 ---
 /**
- * The precinct finder, without the map: a plain form the server answers. The address arrives in the request body (never the URL, so
- * it stays out of logs and history), is sent to the Census geocoder, and is never stored; the answer page isn't cached anywhere.
+ * The precinct finder. Without JavaScript it's two plain forms the server answers: an address (POSTed, so it never reaches the URL, logs
+ * or history; sent to the Census geocoder and never stored) and a list of LD8's precincts (a GET: a precinct number is no secret). With
+ * JavaScript, a map of the precincts joins them (src/scripts/precinct-map.ts): it shows the answer, a precinct picked on it, or the one
+ * the device's location falls in, looked up in the browser. The answer page isn't cached anywhere.
  */
+import { env } from 'cloudflare:workers';
+import PrecinctResult from '../components/PrecinctResult.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
-import { type Finding, findPrecinct } from '../lib/precinct-finder';
+import { type Finding, findPrecinct, precinctById, precinctList } from '../lib/precinct-finder';
+import { tilesReady } from '../lib/tiles';
 
 const t = useTranslations(defaultLocale);
 
 // Neither the form nor an answer may be kept by a browser or a cache: an answer holds the visitor's address.
 Astro.response.headers.set('Cache-Control', 'no-store');
+// EmDash's default policy turns location off on every page; this one has "Use my location", for this site only.
+Astro.response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self), payment=()');
 
 let typed = '';
 let finding: Finding | null = null;
@@ -21,59 +28,39 @@ if (Astro.request.method === 'POST') {
   typed = typeof value === 'string' ? value.slice(0, 200) : '';
   finding = await findPrecinct(typed);
 }
+// A precinct picked from the list.
+const picked = finding ? null : precinctById(Astro.url.searchParams.get('precinct'));
+// Whether the street map has been uploaded; without it the map draws the precincts on a plain background.
+const tiles = await tilesReady(env.MEDIA);
+const shown = finding?.kind === 'precinct' ? finding.precinct : picked;
 
 const BE_BALLOT_READY = 'https://recorder.maricopa.gov/beballotready/';
-const POLLING_PLACE = 'https://recorder.maricopa.gov/pollingplace';
 const AZ_DEMS = 'https://azdem.org/';
 ---
 
-<BaseLayout title={t('finder.title')} description={t('finder.intro')} narrow>
+<BaseLayout title={t('finder.title')} description={t('finder.intro')}>
   <h1>{t('finder.title')}</h1>
 
-  {
-    finding && (
-      <section class="finder-result" aria-labelledby="result-title">
+  <div class="finder">
+  {/* Always here, so the map's script has a place to put an answer; empty and hidden until there is one. */}
+  <section
+    class="finder-result"
+    id="finder-result"
+    aria-labelledby={finding || picked ? 'result-title' : undefined}
+    hidden={!finding && !picked}
+  >
+    {
+      picked && <PrecinctResult precinct={picked} heading={t('finder.precinctHeading')} />
+    }
+    {
+      finding && (
+      <>
         {finding.kind === 'precinct' && (
-          <>
-            <h2 id="result-title">
-              {t('finder.precinct')}: {finding.precinct.name}
-            </h2>
+          <PrecinctResult precinct={finding.precinct} heading={t('finder.precinct')}>
             <p>
               {t('finder.matched')} <strong>{finding.matched}</strong>. {t('finder.notYours')}
             </p>
-            {!finding.precinct.voters && <p>{t('finder.noVoters')}</p>}
-            <dl class="finder-facts">
-              <div>
-                <dt>{t('finder.precinctNumber')}</dt>
-                <dd>{finding.precinct.number}</dd>
-              </div>
-              <div>
-                <dt>{t('finder.ld')}</dt>
-                <dd>8</dd>
-              </div>
-              <div>
-                <dt>{t('finder.cd')}</dt>
-                <dd>{finding.precinct.cd}</dd>
-              </div>
-            </dl>
-            <h3>{t('finder.representatives')}</h3>
-            <p>
-              <a href="/officials">{t('finder.seeOfficials')}</a>
-            </p>
-            <h3>{t('finder.pcTitle')}</h3>
-            <p>{t('finder.pcIntro')}</p>
-            <ul>
-              <li>
-                <a href="/become-a-pc">{t('finder.becomePc')}</a>
-              </li>
-              <li>
-                <a href="/contact">{t('finder.contactPc')}</a>
-              </li>
-            </ul>
-            <p>
-              <a href={POLLING_PLACE}>{t('finder.votingPlace')}</a>
-            </p>
-          </>
+          </PrecinctResult>
         )}
         {finding.kind === 'outside' && (
           <>
@@ -160,10 +147,23 @@ const AZ_DEMS = 'https://azdem.org/';
             <p>{t('finder.invalid')}</p>
           </>
         )}
-      </section>
-    )
-  }
+      </>
+      )
+    }
+  </section>
 
+  {/* What the map's script fills in: a precinct (picked on the map, or from the device's location), or a location outside LD8. */}
+  <template id="precinct-template" data-picked={t('finder.precinctHeading')} data-yours={t('finder.precinct')}>
+    <PrecinctResult heading="">
+      <p data-field="location-note" hidden>{t('finder.locationNote')}</p>
+    </PrecinctResult>
+  </template>
+  <template id="outside-template">
+    <h2 id="result-title" tabindex="-1">{t('finder.outsideLocationTitle')}</h2>
+    <p>{t('finder.outsideLocation')}</p>
+  </template>
+
+  <div class="finder-search">
   <p>{t('finder.intro')}</p>
   <form class="finder-form" method="post" action="/find-your-precinct">
     <div class="field">
@@ -184,31 +184,182 @@ const AZ_DEMS = 'https://azdem.org/';
       <button class="button" type="submit">{t('finder.search')}</button>
     </p>
   </form>
+  </div>
+
+  {/*
+    The map: shown only when scripts run (see the styles), so a browser without them never shows an empty frame. It reads the answer from these attributes: the precinct to outline, and the address's point for a pin.
+    The point is in the page only, which is never cached; nothing stores it.
+  */}
+  <div
+    class="finder-map"
+    id="finder-map"
+    data-failed={t('finder.mapFailed')}
+    data-tiles={tiles ? 'yes' : 'no'}
+    data-precinct={shown?.id}
+    data-point={finding?.kind === 'precinct' ? finding.point.join(',') : undefined}
+  >
+    <div class="finder-map__frame" id="precinct-map" role="region" aria-label={t('finder.mapLabel')}></div>
+    <p class="finder-map__note">{t('finder.mapNote')}</p>
+    <p class="finder-map__locate">
+      <button
+        class="button button--ghost"
+        type="button"
+        id="use-location"
+        data-locating={t('finder.locating')}
+        data-denied={t('finder.locationDenied')}
+        data-failed={t('finder.locationFailed')}
+      >{t('finder.useLocation')}</button>
+      <span role="status" id="map-status"></span>
+    </p>
+  </div>
+
+  <form class="finder-form finder-pick" id="precinct-pick" method="get" action="/find-your-precinct">
+    <h2 id="pick-title">{t('finder.pickTitle')}</h2>
+    <div class="field">
+      <label for="precinct">{t('finder.pickLabel')}</label>
+      <select id="precinct" name="precinct">
+        {
+          precinctList.map((p) => (
+            <option value={p.id} selected={p.id === shown?.id}>
+              {p.name} ({p.number})
+            </option>
+          ))
+        }
+      </select>
+    </div>
+    <p>
+      <button class="button button--ghost" type="submit">{t('finder.pickShow')}</button>
+    </p>
+  </form>
 
   <aside class="finder-privacy" aria-labelledby="privacy-title">
     <h2 id="privacy-title">{t('finder.privacyTitle')}</h2>
     <ul>
       <li>{t('finder.privacyKept')}</li>
       <li>{t('finder.privacyCensus')}</li>
+      <li>{t('finder.privacyLocation')}</li>
       <li>{t('finder.privacyNothingElse')}</li>
     </ul>
   </aside>
+  </div>
 </BaseLayout>
 
+<script>
+  import '../scripts/precinct-map.ts';
+</script>
+
 <style>
+  /* One column on phones, in reading order: answer, search, map, list, privacy. On wide screens the map takes the right column and
+     stays in view while the left one scrolls. */
+  .finder {
+    display: grid;
+    gap: var(--space-xl);
+    max-width: var(--container-narrow);
+  }
+  .finder > * {
+    min-width: 0;
+  }
+  .finder-map {
+    display: none;
+  }
+  @media (scripting: enabled) {
+    .finder {
+      max-width: none;
+    }
+    .finder-map {
+      display: grid;
+    }
+  }
+  @media (scripting: enabled) and (min-width: 64rem) {
+    .finder {
+      grid-template-columns: minmax(0, 28rem) minmax(0, 1fr);
+      align-items: start;
+    }
+    .finder > :not(.finder-map) {
+      grid-column: 1;
+    }
+    .finder-map {
+      grid-column: 2;
+      grid-row: 1 / span 5;
+      position: sticky;
+      /* Below the sticky header (about 80px tall from 768px up, Header.astro). */
+      top: calc(80px + var(--space-md));
+    }
+    .finder-map__frame {
+      aspect-ratio: auto;
+      height: min(75dvh, 44rem);
+      max-height: none;
+    }
+  }
+  .finder-map {
+    gap: var(--space-xs);
+  }
+  .finder-map__frame {
+    aspect-ratio: 1;
+    max-height: 70dvh;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+  /* In place of the map when the browser can't draw it (precinct-map.ts). */
+  .finder-map__frame :global(.finder-map__failed) {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    margin: 0;
+    padding: var(--space-lg);
+    background: var(--surface);
+    color: var(--muted);
+    text-align: center;
+  }
+  .finder-map__note,
+  .finder-map__locate {
+    margin: 0;
+    font-size: var(--text-small);
+    line-height: var(--line-small);
+    color: var(--muted);
+  }
+  .finder-map__locate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-sm);
+  }
+  .finder-pick h2 {
+    margin: 0;
+    font-size: 26px;
+    line-height: 30px;
+  }
+
   /* The answer is a design-system card. */
   .finder-result {
-    margin-bottom: var(--space-xl);
     padding: var(--space-lg);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     background: var(--surface-raised);
     box-shadow: var(--shadow-card);
   }
-  .finder-result > :first-child {
+  /* The facts, in every kind of answer: the server's, and the ones the map's script fills in (PrecinctResult.astro). */
+  .finder-result :global(.finder-facts) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm) var(--space-xl);
+    margin: var(--space-md) 0;
+  }
+  .finder-result :global(.finder-facts dt) {
+    color: var(--muted);
+    font-size: var(--text-small);
+    line-height: var(--line-small);
+  }
+  .finder-result :global(.finder-facts dd) {
+    margin: 0;
+    font: 700 26px / 30px var(--font-display);
+  }
+  .finder-result > :global(:first-child) {
     margin-top: 0;
   }
-  .finder-result > :last-child {
+  .finder-result > :global(:last-child) {
     margin-bottom: 0;
   }
   .finder-choices ul {
@@ -222,28 +373,12 @@ const AZ_DEMS = 'https://azdem.org/';
     width: 100%;
     text-align: start;
   }
-  .finder-facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-sm) var(--space-xl);
-    margin: var(--space-md) 0;
-  }
-  .finder-facts dt {
-    color: var(--muted);
-    font-size: var(--text-small);
-    line-height: var(--line-small);
-  }
-  .finder-facts dd {
-    margin: 0;
-    font: 700 26px / 30px var(--font-display);
-  }
 
   .finder-form {
     display: grid;
     gap: var(--space-sm);
   }
   .finder-privacy {
-    margin-top: var(--space-xl);
     padding: var(--space-md) var(--space-lg);
     border-radius: var(--radius-lg);
     background: var(--surface);

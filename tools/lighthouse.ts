@@ -20,7 +20,12 @@ import { startTestServer } from './lib/test-server.ts';
 
 type Flags = NonNullable<Parameters<typeof lighthouse>[1]>;
 
-// One of each kind of page. No page has looser limits yet; the precinct map will (see the cure tracker's map page).
+// The precinct finder loads MapLibre (about a megabyte of script, parsed on a phone slowed to a quarter of its speed), and Lighthouse
+// here has no GPU to draw with, so its performance score and blocking time are held to the cure tracker's map-page limits; every other
+// budget, and accessibility, best practices and SEO at 100, are the same as everywhere.
+const MAP_COSTS: Loosened = { performance: 0.5, metrics: { 'total-blocking-time': 3000 } };
+
+// One of each kind of page.
 const pages: { path: string; loosened?: Loosened }[] = [
   { path: '/' },
   { path: '/about' },
@@ -32,7 +37,7 @@ const pages: { path: string; loosened?: Loosened }[] = [
   { path: '/documents' },
   { path: `/documents/${SAMPLE.document.slug}` },
   { path: '/contact' },
-  { path: '/find-your-precinct' },
+  { path: '/find-your-precinct', loosened: MAP_COSTS },
 ];
 
 const reportDir = process.argv[2];

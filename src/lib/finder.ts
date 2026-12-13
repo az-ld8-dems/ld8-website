@@ -1,5 +1,7 @@
 // The precinct finder: from what a visitor typed to what the page shows. The geocoder and the precinct data are passed in, so the page
 // (src/pages/find-your-precinct.astro) and Node's tests (tools/test-geocode.ts) run the same code.
+
+import type { Position } from './geo.ts';
 import { cleanAddress, type Geocoded, type Place } from './geocode.ts';
 import type { Precinct, PrecinctIndex } from './precincts.ts';
 
@@ -12,7 +14,8 @@ export type Finding =
   | { kind: 'not-arizona'; matched: string }
   /** In Arizona, outside LD8. The districts are the Census's; either may be missing. */
   | { kind: 'outside'; matched: string; ld: number | null; cd: number | null }
-  | { kind: 'precinct'; matched: string; precinct: Precinct }
+  /** `point` is where the Census put the address, for the map's pin. */
+  | { kind: 'precinct'; matched: string; precinct: Precinct; point: Position }
   /** In LD8 by the Census's districts, but in no precinct of ours: the data needs a look, not the visitor. */
   | { kind: 'ld8'; matched: string; cd: number | null }
   /** The address matched more than one place (no city, say): the visitor picks one, which is looked up again. At most MAX_CHOICES. */
@@ -41,7 +44,7 @@ function placeFinding({ matched, point, arizona, ld, cd }: Place, precincts: Pre
   // The Census's district decides in or out of LD8: it knows which side of a boundary street an address is on. When it gave none,
   // the precinct shapes decide.
   const found = precincts.lookup(point, ld === null ? undefined : ld === 8);
-  if (found.found === 'precinct') return { kind: 'precinct', matched, precinct: found.precinct };
+  if (found.found === 'precinct') return { kind: 'precinct', matched, precinct: found.precinct, point };
   if (found.found === 'ld8') return { kind: 'ld8', matched, cd };
   return { kind: 'outside', matched, ld, cd };
 }

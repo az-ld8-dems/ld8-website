@@ -14,6 +14,8 @@ export const GEOCODER = {
   /** In LD8: found in `precinctName`. */
   inLd8: '100 Sample Precinct Way, Tempe',
   precinctName: precinct.name,
+  /** A point inside that precinct: the LD8 address's place, and the device location the smoke test gives the browser. */
+  point: { longitude: point[0], latitude: point[1] },
   matched: '100 SAMPLE PRECINCT WAY, TEMPE, AZ, 85281',
   /** In Arizona, outside LD8: Legislative District 7, Congressional District 2. */
   outside: '200 Sample Outside Rd, Flagstaff',

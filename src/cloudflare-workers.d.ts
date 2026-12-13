@@ -6,5 +6,7 @@ declare module 'cloudflare:workers' {
     CALENDAR_FEED_URL?: string;
     /** Overrides the Census geocoder's address (the smoke test points it at a made-up one). */
     GEOCODER_URL?: string;
+    /** The media bucket (EmDash's uploads); the precinct map's street-map file is kept in it too (src/lib/tiles.ts). */
+    MEDIA?: import('./lib/tiles.ts').TileBucket;
   };
 }

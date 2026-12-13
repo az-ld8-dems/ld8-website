@@ -1,5 +1,7 @@
 # build output
 dist/
+# the precinct map's libraries, fonts and styles (tools/map-assets.ts)
+public/lib/
 .output/
 
 # generated types / caches
