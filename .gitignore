@@ -26,3 +26,6 @@ npm-debug.log*
 
 # EmDash build output (written by `astro build`)
 .emdash/migrations.json
+
+# Downloaded PDFs for `npm run content:load`
+.cache/

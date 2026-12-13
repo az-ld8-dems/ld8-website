@@ -1,0 +1,69 @@
+// Checks the content loader's file format (tools/load-content.ts) and that every file in content/ reads and fits the site's seed.
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseEntry } from './lib/content-files.ts';
+
+const root = new URL('../', import.meta.url).pathname;
+
+const official = parseEntry(
+  'officials',
+  'pat-example',
+  '---\ntitle: Pat Example\noffice: Sample Senator\nsort_order: 10\nlinks:\n  - Website | https://example.org/pat\n  - X | https://example.org/x\n---\nA made-up bio.\n',
+);
+assert.deepEqual(official, {
+  collection: 'officials',
+  slug: 'pat-example',
+  draft: false,
+  pdf: null,
+  data: {
+    title: 'Pat Example',
+    office: 'Sample Senator',
+    sort_order: 10,
+    links: [
+      { label: 'Website', url: 'https://example.org/pat' },
+      { label: 'X', url: 'https://example.org/x' },
+    ],
+    content: 'A made-up bio.',
+  },
+});
+
+const page = parseEntry(
+  'pages',
+  'sample',
+  '---\ntitle: Sample: a page\ndraft: true\n---\n<!--\nA note for editors.\n-->\n## Heading\n\nText with a | bar.\n',
+);
+assert.equal(page.draft, true);
+assert.deepEqual(page.data, { title: 'Sample: a page', content: '## Heading\n\nText with a | bar.' });
+
+const doc = parseEntry('documents', 'd', '---\ntitle: D\ncategory: minutes\npdf: https://example.org/d.pdf\n---\n');
+assert.equal(doc.pdf, 'https://example.org/d.pdf');
+assert.equal('content' in doc.data, false);
+
+assert.throws(() => parseEntry('pages', 'x', 'no front matter'), /no front matter/);
+assert.throws(() => parseEntry('pages', 'x', '---\ntitle: X\nnot a field\n---\n'), /can't read/);
+
+// Every content file reads, uses only fields the seed has, and gives the seed's select fields one of their options.
+type Field = { slug: string; type: string; validation?: { options?: string[] } };
+const seed: { collections: { slug: string; fields: Field[] }[] } = JSON.parse(readFileSync(join(root, '.emdash', 'seed.json'), 'utf8'));
+let count = 0;
+for (const collection of ['pages', 'officials', 'documents'] as const) {
+  const fields = seed.collections.find((c) => c.slug === collection)?.fields ?? [];
+  for (const file of readdirSync(join(root, 'content', collection)).filter((f) => f.endsWith('.md'))) {
+    const entry = parseEntry(collection, file.slice(0, -3), readFileSync(join(root, 'content', collection, file), 'utf8'));
+    const where = `content/${collection}/${file}`;
+    assert.ok(entry.data.title, `${where} has no title`);
+    if (collection !== 'officials') assert.ok(entry.data.content || entry.pdf, `${where} has no body and no PDF`);
+    for (const [key, value] of Object.entries(entry.data)) {
+      const field = fields.find((f) => f.slug === key);
+      assert.ok(field, `${where}: "${key}" is not a field of ${collection}`);
+      const options = field.validation?.options;
+      if (options) assert.ok(options.includes(String(value)), `${where}: ${key} "${String(value)}" is not one of ${options.join(', ')}`);
+      if (field.type === 'integer') assert.ok(Number.isInteger(value), `${where}: ${key} is not a whole number`);
+    }
+    if (entry.pdf) assert.match(entry.pdf, /^https:\/\/\S+\.pdf$/, `${where}: pdf is not a PDF address`);
+    count++;
+  }
+}
+assert.ok(count > 0, 'no content files found');
+console.log(`test-load-content: ok (${count} files)`);

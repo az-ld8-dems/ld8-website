@@ -1,0 +1,148 @@
+// Loads the site's starting content (content/) into an EmDash site through EmDash's own CLI, so EmDash handles signing in.
+//
+//   npx emdash login --url https://azld8cures.com        (once: signs you in with your passkey; stores your session for the CLI)
+//   npm run content:load -- --url https://azld8cures.com
+//
+// content/<collection>/<slug>.md: a front matter block (`key: value` lines; for officials, `links:` then `  - Label | https://…`),
+// then the body in Markdown, which EmDash turns into rich text. A document's `pdf:` is the address of its PDF: it is downloaded
+// once into .cache/content-pdfs/ and uploaded to the media library. `draft: true` loads an entry unpublished.
+//
+// Entries that already exist are left alone, so running this again never overwrites edits made in the admin. --update overwrites
+// them with the files' content (and pending drafts become the files' content too). --dry-run shows what would happen.
+import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
+import { parseArgs, promisify } from 'node:util';
+import { type Collection, collections, type Entry, parseEntry } from './lib/content-files.ts';
+
+const root = new URL('../', import.meta.url).pathname;
+const run = promisify(execFile);
+
+const { values: args } = parseArgs({
+  options: {
+    url: { type: 'string' },
+    update: { type: 'boolean', default: false },
+    'dry-run': { type: 'boolean', default: false },
+    only: { type: 'string' },
+  },
+});
+const url = args.url || process.env.EMDASH_URL;
+if (!url) {
+  console.error('usage: npm run content:load -- --url https://your-site [--update] [--dry-run] [--only pages/about]');
+  process.exit(2);
+}
+
+const tmp = await mkdtemp(join(tmpdir(), 'ld8-content-'));
+const summary = { created: 0, updated: 0, skipped: 0, failed: 0 };
+try {
+  for (const collection of collections) {
+    const dir = join(root, 'content', collection);
+    if (!existsSync(dir)) continue;
+    for (const file of (await readdir(dir)).filter((f) => f.endsWith('.md')).sort()) {
+      const entry = parseEntry(collection, file.replace(/\.md$/, ''), await readFile(join(dir, file), 'utf8'));
+      if (args.only && args.only !== `${collection}/${entry.slug}`) continue;
+      try {
+        await load(entry);
+      } catch (error) {
+        summary.failed++;
+        console.error(`✗ ${collection}/${entry.slug}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+  }
+} finally {
+  await rm(tmp, { recursive: true, force: true });
+}
+console.log(
+  `\n${args['dry-run'] ? 'dry run: ' : ''}${summary.created} created, ${summary.updated} updated, ${summary.skipped} skipped (already there), ${summary.failed} failed`,
+);
+if (summary.failed > 0) process.exit(1);
+
+async function load(entry: Entry): Promise<void> {
+  const name = `${entry.collection}/${entry.slug}`;
+  const existing = await getEntry(entry.collection, entry.slug);
+  if (existing && !args.update) {
+    summary.skipped++;
+    console.log(`· ${name}: already there, skipped`);
+    return;
+  }
+  if (args['dry-run']) {
+    if (existing) summary.updated++;
+    else summary.created++;
+    console.log(`${existing ? '↻' : '+'} ${name}: would ${existing ? 'update' : 'create'}${entry.draft ? ' (draft)' : ''}`);
+    return;
+  }
+
+  const data = { ...entry.data };
+  if (entry.pdf) data.pdf = await pdfValue(entry.pdf, existing?.data.pdf);
+  const dataFile = join(tmp, `${entry.collection}-${entry.slug}.json`);
+  await writeFile(dataFile, JSON.stringify(data));
+  const draft = entry.draft ? ['--draft'] : [];
+  if (existing) {
+    await emdash(['content', 'update', entry.collection, entry.slug, '--rev', existing.rev, '--file', dataFile, ...draft]);
+    summary.updated++;
+    console.log(`↻ ${name}: updated${entry.draft ? ' (draft)' : ''}`);
+  } else {
+    await emdash(['content', 'create', entry.collection, '--slug', entry.slug, '--file', dataFile, ...draft]);
+    summary.created++;
+    console.log(`+ ${name}: created${entry.draft ? ' (draft)' : ''}`);
+  }
+}
+
+async function getEntry(collection: Collection, slug: string): Promise<{ rev: string; data: Record<string, unknown> } | null> {
+  try {
+    const out = await emdash(['content', 'get', collection, slug, '--raw', '--json']);
+    const item = JSON.parse(out) as { _rev?: unknown; data?: unknown };
+    if (typeof item._rev !== 'string' || !isRecord(item.data)) throw new Error(`unexpected answer for ${collection}/${slug}`);
+    return { rev: item._rev, data: item.data };
+  } catch (error) {
+    if (error instanceof Error && /not found/i.test(error.message)) return null;
+    throw error;
+  }
+}
+
+/** A file field's value for a PDF: reuses the entry's current file when it's the same one, else downloads and uploads it. */
+async function pdfValue(source: string, current: unknown): Promise<Record<string, unknown>> {
+  const local = await download(source);
+  const size = (await stat(local)).size;
+  if (isRecord(current) && current.filename === basename(local) && current.size === size) return current;
+  const media = JSON.parse(await emdash(['media', 'upload', local, '--json'])) as Record<string, unknown>;
+  const { id, filename, mimeType, storageKey } = media;
+  if (typeof id !== 'string' || typeof storageKey !== 'string') throw new Error(`the upload of ${basename(local)} returned no file`);
+  return { id, filename, mimeType, size: media.size, meta: { storageKey } };
+}
+
+async function download(source: string): Promise<string> {
+  const dir = join(root, '.cache', 'content-pdfs');
+  const file = join(dir, basename(new URL(source).pathname));
+  if (existsSync(file)) return file;
+  await mkdir(dir, { recursive: true });
+  const res = await fetch(source, { headers: { 'user-agent': 'Mozilla/5.0 (ld8-website content loader)' } });
+  const type = res.headers.get('content-type') ?? '';
+  if (!res.ok || !type.includes('pdf')) throw new Error(`${source} answered ${res.status} ${type}`);
+  await writeFile(file, new Uint8Array(await res.arrayBuffer()));
+  return file;
+}
+
+/** Runs the EmDash CLI against the site; its stdout, or an error carrying its message. */
+async function emdash(command: string[]): Promise<string> {
+  try {
+    const { stdout } = await run(join(root, 'node_modules', '.bin', 'emdash'), [...command, '--url', url ?? ''], {
+      cwd: root,
+      maxBuffer: 16 * 1024 * 1024,
+      env: { ...process.env, NO_COLOR: '1' },
+    });
+    // The CLI prints progress lines before the JSON; the JSON starts at the first line that opens an object.
+    const start = stdout.search(/^[[{]/m);
+    return start >= 0 ? stdout.slice(start) : stdout;
+  } catch (error) {
+    const output = isRecord(error) ? `${String(error.stderr ?? '')}${String(error.stdout ?? '')}` : '';
+    const message = output.replace(/\s+/g, ' ').trim() || (error instanceof Error ? error.message : String(error));
+    throw new Error(message);
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
