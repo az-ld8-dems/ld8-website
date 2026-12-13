@@ -59,14 +59,19 @@ const calendarSrc = GOOGLE_CALENDAR_EMBED_URL
     calendarSrc && (
       <section aria-labelledby="calendar-heading" class="calendar">
         <h2 id="calendar-heading">{t('events.calendar')}</h2>
-        <div class="calendar__frame">
-          <iframe
-            src={calendarSrc}
-            title={t('events.calendarTitle')}
-            loading="lazy"
-            referrerpolicy="no-referrer"
-          />
-        </div>
+        {/* Inside a closed <details>, the lazy iframe doesn't load until it's opened,
+            so Google's frame (and its third-party cookies) loads only on request. */}
+        <details class="calendar__details">
+          <summary>{t('events.showCalendar')}</summary>
+          <div class="calendar__frame">
+            <iframe
+              src={calendarSrc}
+              title={t('events.calendarTitle')}
+              loading="lazy"
+              referrerpolicy="no-referrer"
+            />
+          </div>
+        </details>
         <p>
           <a href={calendarSrc} target="_blank" rel="noopener noreferrer">
             {t('events.openCalendar')}
@@ -105,9 +110,13 @@ const calendarSrc = GOOGLE_CALENDAR_EMBED_URL
   .calendar {
     margin-top: var(--space-2xl);
   }
+  .calendar__details summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
   .calendar__frame {
-    aspect-ratio: 4 / 3;
-    min-height: 28rem;
+    height: 36rem;
+    margin-top: var(--space-sm);
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     overflow: hidden;

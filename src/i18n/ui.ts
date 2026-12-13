@@ -47,6 +47,7 @@ export const ui = {
     'events.upcoming': 'Upcoming events',
     'events.calendar': 'Calendar',
     'events.calendarTitle': 'Arizona LD8 Democrats Google Calendar',
+    'events.showCalendar': 'Show the Google Calendar',
     'events.openCalendar': 'Open the calendar in Google Calendar',
     'events.when': 'When',
     'events.where': 'Where',

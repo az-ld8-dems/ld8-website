@@ -8,5 +8,6 @@
  * paste the iframe's `src` here. The calendar must be public.
  * Empty = the embed is hidden and only the CMS event list shows.
  */
-// TODO: paste the embed URL from the old site's calendar page.
-export const GOOGLE_CALENDAR_EMBED_URL = '';
+// From the old site's Events Calendar page (azld8dems.org, December 2026).
+export const GOOGLE_CALENDAR_EMBED_URL =
+  'https://calendar.google.com/calendar/embed?height=600&wkst=1&bgcolor=%23ffffff&ctz=America%2FPhoenix&showTitle=0&showPrint=0&showTabs=0&showCalendars=0&src=YXpsZDhkZW1vY3JhdHNAZ21haWwuY29t&color=%23039BE5';
