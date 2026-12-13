@@ -1,0 +1,101 @@
+---
+/**
+ * A list of events from the Google Calendar feed (src/lib/calendar.ts).
+ * `compact` (the homepage) leaves out descriptions.
+ */
+import { defaultLocale } from '../i18n/config';
+import { useTranslations } from '../i18n/utils';
+import type { UpcomingEvents } from '../lib/calendar';
+import { linkify } from '../lib/calendar-feed';
+import { formatEventTime } from '../lib/format';
+import { GOOGLE_CALENDAR_SRC } from '../lib/site';
+
+interface Props {
+  events: UpcomingEvents;
+  compact?: boolean;
+}
+
+const { events, compact = false } = Astro.props;
+const t = useTranslations(defaultLocale);
+const isUrl = (value: string) => /^https?:\/\/\S+$/.test(value);
+const mapUrl = (place: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
+---
+
+{
+  events === null ? (
+    <p>
+      {t('events.unavailable')}{' '}
+      {GOOGLE_CALENDAR_SRC && (
+        <a href={GOOGLE_CALENDAR_SRC} target="_blank" rel="noopener noreferrer">
+          {t('events.openCalendar')}
+        </a>
+      )}
+    </p>
+  ) : events.length === 0 ? (
+    <p>{t('events.empty')}</p>
+  ) : (
+    <ul role="list" class:list={['events', { 'events--compact': compact }]}>
+      {events.map((e) => (
+        <li class="events__item">
+          <h3 class="events__title">{e.title}</h3>
+          <p class="events__meta">
+            <time datetime={e.start}>{formatEventTime(e.start, e.end, e.allDay)}</time>
+            {e.allDay && <> · {t('events.allDay')}</>}
+            {e.location && (
+              <>
+                <br />
+                {isUrl(e.location) ? (
+                  <a href={e.location}>{e.location}</a>
+                ) : (
+                  <>
+                    {e.location}{' '}
+                    {!compact && (
+                      <a href={mapUrl(e.location)} aria-label={`${t('events.map')}: ${e.location}`}>
+                        ({t('events.map')})
+                      </a>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </p>
+          {!compact && e.description && (
+            <p class="events__description">
+              {linkify(e.description).map((part) => ('url' in part ? <a href={part.url}>{part.url}</a> : part.text))}
+            </p>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+<style>
+  .events {
+    display: grid;
+    gap: var(--space-xl);
+    padding: 0;
+  }
+  .events--compact {
+    gap: var(--space-md);
+  }
+  .events__item {
+    padding-bottom: var(--space-xl);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .events--compact .events__item {
+    padding-bottom: var(--space-md);
+  }
+  .events__title {
+    margin-block: 0 var(--space-xs);
+  }
+  .events__meta {
+    margin: 0;
+    color: var(--color-muted);
+  }
+  .events__description {
+    margin-block: var(--space-sm) 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+</style>

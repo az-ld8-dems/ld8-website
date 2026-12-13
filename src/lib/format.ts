@@ -9,6 +9,7 @@ const formatters = {
   dateTime: new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: TIME_ZONE }),
   dateTimeFull: new Intl.DateTimeFormat('en-US', { dateStyle: 'full', timeStyle: 'short', timeZone: TIME_ZONE }),
   date: new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: TIME_ZONE }),
+  dateFull: new Intl.DateTimeFormat('en-US', { dateStyle: 'full', timeZone: TIME_ZONE }),
   time: new Intl.DateTimeFormat('en-US', { timeStyle: 'short', timeZone: TIME_ZONE }),
 };
 
@@ -19,6 +20,28 @@ export function formatDate(value: string | Date | null | undefined, style: keyof
       ? new Date(`${value}T12:00:00-07:00`) // a bare calendar date: noon in Arizona, so it never slips a day
       : new Date(value);
   return Number.isNaN(date.getTime()) ? String(value) : formatters[style].format(date);
+}
+
+/** The Arizona calendar day of an instant, as YYYY-MM-DD. */
+export function arizonaDay(value: string | Date) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(new Date(value));
+}
+
+/**
+ * When an event happens, in Arizona time: "Tuesday, January 12, 2027, 6:00 PM – 7:45 PM".
+ * All-day events show the day (or days); an end on another day shows in full.
+ */
+export function formatEventTime(start: string, end: string | null, allDay: boolean) {
+  if (allDay) {
+    // An all-day end is exclusive: an event on the 12th ends at midnight starting the 13th.
+    const last = end ? new Date(new Date(end).getTime() - 1) : null;
+    return last && arizonaDay(last) !== arizonaDay(start)
+      ? `${formatDate(start, 'dateFull')} – ${formatDate(last, 'dateFull')}`
+      : formatDate(start, 'dateFull');
+  }
+  if (!end) return formatDate(start, 'dateTimeFull');
+  const sameDay = arizonaDay(end) === arizonaDay(start);
+  return `${formatDate(start, 'dateTimeFull')} – ${formatDate(end, sameDay ? 'time' : 'dateTimeFull')}`;
 }
 
 /** ISO string for a <time datetime> attribute. */

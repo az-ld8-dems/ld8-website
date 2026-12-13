@@ -1,23 +1,13 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import CalendarEvents from '../../components/CalendarEvents.astro';
 import { defaultLocale } from '../../i18n/config';
 import { useTranslations } from '../../i18n/utils';
-import { listUpcomingEvents } from '../../lib/content';
-import { eventTypeLabels, formatDate, isoDate } from '../../lib/format';
-import { GOOGLE_CALENDAR_EMBED_URL } from '../../lib/site';
+import { listCalendarEvents } from '../../lib/calendar';
+import { GOOGLE_CALENDAR_SRC as calendarSrc } from '../../lib/site';
 
 const t = useTranslations(defaultLocale);
-const events = await listUpcomingEvents();
-
-// Google's embed takes a `ctz` parameter; without it the calendar shows times
-// in the viewer's zone, which is wrong for anyone out of state.
-const calendarSrc = GOOGLE_CALENDAR_EMBED_URL
-  ? (() => {
-      const url = new URL(GOOGLE_CALENDAR_EMBED_URL);
-      url.searchParams.set('ctz', 'America/Phoenix');
-      return url.toString();
-    })()
-  : null;
+const events = await listCalendarEvents();
 ---
 
 <BaseLayout
@@ -28,31 +18,7 @@ const calendarSrc = GOOGLE_CALENDAR_EMBED_URL
 
   <section aria-labelledby="upcoming-heading">
     <h2 id="upcoming-heading">{t('events.upcoming')}</h2>
-    {
-      events.length === 0 ? (
-        <p>{t('events.empty')}</p>
-      ) : (
-        <ul role="list" class="event-list">
-          {events.map((e) => (
-            <li class="event-list__item">
-              <p class="event-list__kind">{eventTypeLabels[e.data.event_type ?? 'other']}</p>
-              <h3 class="event-list__title">
-                <a href={`/events/${e.id}`}>{e.data.title}</a>
-              </h3>
-              <p class="event-list__meta">
-                <time datetime={isoDate(e.data.starts_at)}>{formatDate(e.data.starts_at, 'dateTimeFull')}</time>
-                {e.data.location_name && <><br />{e.data.location_name}</>}
-              </p>
-              {e.data.link && (
-                <p>
-                  <a class="button button--ghost" href={e.data.link}>{t('action.rsvp')}</a>
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
-      )
-    }
+    <CalendarEvents events={events} />
   </section>
 
   {
@@ -83,30 +49,6 @@ const calendarSrc = GOOGLE_CALENDAR_EMBED_URL
 </BaseLayout>
 
 <style>
-  .event-list {
-    display: grid;
-    gap: var(--space-xl);
-    padding: 0;
-  }
-  .event-list__item {
-    padding-bottom: var(--space-xl);
-    border-bottom: 1px solid var(--color-border);
-  }
-  .event-list__kind {
-    margin: 0;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    font-size: var(--step--1);
-    font-weight: 700;
-    color: var(--color-accent);
-  }
-  .event-list__title {
-    margin-block: var(--space-2xs) var(--space-xs);
-  }
-  .event-list__meta {
-    color: var(--color-muted);
-  }
-
   .calendar {
     margin-top: var(--space-2xl);
   }

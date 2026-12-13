@@ -1,6 +1,6 @@
 // Smoke test: drives the built site in a real browser against a local Worker with made-up content (tools/lib/test-server.ts).
-// Checks that every page renders what the CMS holds (and hides what it shouldn't: drafts, past events), that the navigation and the
-// detail links work, and, on every page in light and dark and at phone and desktop width: no console errors, no failed requests,
+// Checks that every page renders what the CMS and the calendar feed hold (and hides what they shouldn't: drafts, past and cancelled
+// events), that the navigation and the detail links work, and, on every page in light and dark and at phone and desktop width: no console errors, no failed requests,
 // nothing overflows sideways, exactly one h1, no <script> at all, and axe finds no violations.
 // Usage: [SMOKE_BROWSER=chromium|firefox|webkit] node tools/smoke.ts     (after `npm run build`)
 // Dev-only: needs `npx playwright install <browser>` once.
@@ -8,6 +8,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Browser, type BrowserContext, chromium, firefox, type Page, webkit } from 'playwright';
 import { chromiumQuirks } from './lib/chromium-quirks.ts';
 import { firefoxQuirks } from './lib/firefox-quirks.ts';
+import { CALENDAR } from './lib/sample-calendar.ts';
 import { SAMPLE } from './lib/sample-content.ts';
 import { startTestServer } from './lib/test-server.ts';
 import { webkitQuirks } from './lib/webkit-quirks.ts';
@@ -32,13 +33,13 @@ const ignored = new Map<string, number>();
 
 // Every public page, and the text that proves it rendered its content. `status` is for the pages that answer 404 on purpose.
 const pages: { path: string; shows: string; status?: number }[] = [
-  { path: '/', shows: SAMPLE.event.title },
+  { path: '/', shows: CALENDAR.happyHour },
   { path: '/about', shows: SAMPLE.about.title },
   { path: '/get-involved', shows: 'Get Involved' },
   { path: '/voting-info', shows: 'Voting Info' },
   { path: '/news', shows: SAMPLE.post.title },
   { path: `/news/${SAMPLE.post.slug}`, shows: 'The first paragraph of a made-up post.' },
-  { path: '/events', shows: SAMPLE.event.title },
+  { path: '/events', shows: CALENDAR.fair },
   { path: `/events/${SAMPLE.event.slug}`, shows: 'Sample Community Center' },
   { path: '/documents', shows: SAMPLE.document.title },
   { path: `/documents/${SAMPLE.document.slug}`, shows: 'Article I. Name' },
@@ -132,7 +133,7 @@ try {
   await page.goto(`${base}/`);
   expect(where, await page.getByText(SAMPLE.post.title).isVisible(), 'the latest post is not listed');
   expect(where, (await page.getByText('Sample draft that must not show').count()) === 0, 'a draft post is listed');
-  expect(where, (await page.getByText(SAMPLE.pastEvent.title).count()) === 0, 'a past event is listed');
+  expect(where, (await page.getByText(CALENDAR.past).count()) === 0, 'a past event is listed');
   // Every internal link in the main navigation leads to a page that answers.
   const navLinks = await page.getByRole('navigation', { name: 'Primary' }).getByRole('link').all();
   for (const link of navLinks) {
@@ -157,20 +158,39 @@ try {
 
   where = 'events';
   await page.goto(`${base}/events`);
-  expect(where, (await page.getByText(SAMPLE.pastEvent.title).count()) === 0, 'a past event is listed');
-  // 02:00 UTC is 7 pm in Arizona: the page must not show the server's (UTC) time.
+  for (const hidden of [CALENDAR.past, CALENDAR.cancelled]) {
+    expect(where, (await page.getByText(hidden, { exact: true }).count()) === 0, `"${hidden}" is listed`);
+  }
+  expect(where, await page.getByText(CALENDAR.moved).isVisible(), 'the moved meeting is not listed');
+  const event = (title: string) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+  // The feed gives the meeting in Arizona time and the happy hour in UTC; both must show Arizona time, not the server's (UTC).
   expect(
     where,
-    await page
-      .getByText(/at 7:00\s?PM/)
+    await event(CALENDAR.weekly)
+      .getByText(/at 7:00\s?PM – 8:30\s?PM/)
       .first()
       .isVisible(),
-    'the meeting does not show 7:00 PM Arizona time',
+    'the weekly meeting does not show 7:00 PM – 8:30 PM',
   );
-  await page.getByRole('link', { name: SAMPLE.event.title }).click();
-  await page.waitForURL(`**/events/${SAMPLE.event.slug}`);
-  const map = await page.getByRole('link', { name: /100 Example St/ }).getAttribute('href');
-  expect(where, map?.startsWith('https://www.google.com/maps/search/') === true, `the address links to ${map}`);
+  expect(
+    where,
+    await event(CALENDAR.happyHour)
+      .getByText(/at 5:30\s?PM – 7:30\s?PM/)
+      .isVisible(),
+    'the happy hour (given in UTC) does not show 5:30 PM Arizona time',
+  );
+  const map = await page
+    .getByRole('link', { name: `Map: ${CALENDAR.location}` })
+    .first()
+    .getAttribute('href');
+  expect(where, map?.startsWith('https://www.google.com/maps/search/') === true, `the location links to ${map}`);
+  expect(where, (await page.getByRole('link', { name: CALENDAR.zoomUrl }).count()) > 0, 'the Zoom address is not a link');
+  expect(where, (await page.getByRole('link', { name: CALENDAR.onlineUrl }).count()) === 1, 'the online location is not a link');
+
+  // An event entered in EmDash still has its own page.
+  await page.goto(`${base}/events/${SAMPLE.event.slug}`);
+  const address = await page.getByRole('link', { name: /100 Example St/ }).getAttribute('href');
+  expect(where, address?.startsWith('https://www.google.com/maps/search/') === true, `the address links to ${address}`);
   expect(
     where,
     (await page.getByRole('link', { name: 'RSVP' }).getAttribute('href')) === 'https://example.org/rsvp',

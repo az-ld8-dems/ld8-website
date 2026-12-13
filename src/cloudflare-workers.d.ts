@@ -1,0 +1,8 @@
+// The Workers runtime module the site reads its Worker vars from. Only what the site uses is typed
+// (the full types, @cloudflare/workers-types, would replace the DOM's fetch types across the project).
+declare module 'cloudflare:workers' {
+  export const env: {
+    /** Overrides the calendar feed address (the smoke test points it at a local file). */
+    CALENDAR_FEED_URL?: string;
+  };
+}
