@@ -165,7 +165,7 @@ try {
   expect(where, names.join() === `${SAMPLE.official.title},Sam Sample`, `the officials are listed as ${names.join(', ')}`);
   expect(
     where,
-    (await page.getByRole('link', { name: `Facebook: ${SAMPLE.official.title}` }).getAttribute('href')) ===
+    (await page.getByRole('link', { name: new RegExp(`^Facebook ?: ${SAMPLE.official.title}$`) }).getAttribute('href')) ===
       'https://example.org/pat-facebook',
     'the Facebook link is wrong',
   );
