@@ -21,6 +21,12 @@
   "d1_databases": [{ "binding": "DB", "database_name": "azld8dems" }],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "azld8dems-media" }],
 
+  // Astro sessions (the Cloudflare adapter adds this binding). Named by ID because
+  // wrangler only creates a binding's resource when the Worker upload succeeds:
+  // the first deploys failed after creating this namespace, and wrangler then
+  // refused to create it again. A KV namespace ID is not a secret.
+  "kv_namespaces": [{ "binding": "SESSION", "id": "231653f5584749acbc2f6ccbee8ba230" }],
+
   // EmDash's scheduled jobs: scheduled publishing and backups.
   "triggers": { "crons": ["*/5 * * * *"] },
 
