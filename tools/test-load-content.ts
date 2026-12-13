@@ -54,6 +54,7 @@ for (const collection of ['pages', 'officials', 'documents'] as const) {
     const entry = parseEntry(collection, file.slice(0, -3), readFileSync(join(root, 'content', collection, file), 'utf8'));
     const where = `content/${collection}/${file}`;
     assert.ok(entry.data.title, `${where} has no title`);
+    assert.ok(!/^["'].*["']$/.test(String(entry.data.title)), `${where}: the title is in quotes, which would show on the site`);
     if (collection !== 'officials') assert.ok(entry.data.content || entry.pdf, `${where} has no body and no PDF`);
     for (const [key, value] of Object.entries(entry.data)) {
       const field = fields.find((f) => f.slug === key);
