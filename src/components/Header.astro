@@ -21,10 +21,7 @@ const donate = mainNav.find((item) => item.key === 'nav.donate');
   <div class="container site-header__inner">
     <a class="site-header__brand" href={localizedPath('/', locale)}>
       {/* The logo, unchanged; in dark mode the browser picks the light-ink variant, with no script. */}
-      <picture>
-        <source srcset="/img/ld8-dems-logo-dark.webp" media="(prefers-color-scheme: dark)" />
-        <img src="/img/ld8-dems-logo.webp" alt={t('site.name')} width="602" height="151" />
-      </picture>
+      <img src="/img/ld8-dems-logo.webp" alt={t('site.name')} width="602" height="151" />
     </a>
 
     <nav aria-label={t('nav.primaryLabel')}>
