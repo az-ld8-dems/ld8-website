@@ -8,7 +8,8 @@
 import type { MultiPolygon, Polygon } from 'geojson';
 import type { GeoJSONSource, Map as MapLibreMap, StyleSpecification } from 'maplibre-gl';
 import data from '../data/precincts.json';
-import { type BBox, bbox, type Geometry, type Position } from '../lib/geo.ts';
+import { bbox, type Geometry, type Position } from '../lib/geo.ts';
+import { mapEdge } from '../lib/map-area.ts';
 import { type Precinct, type PrecinctData, PrecinctIndex } from '../lib/precincts.ts';
 import { TILES_PATH } from '../lib/tiles.ts';
 
@@ -17,8 +18,8 @@ import { TILES_PATH } from '../lib/tiles.ts';
 const precincts = data as unknown as PrecinctData;
 const index = new PrecinctIndex(precincts);
 const LD8 = bbox(precincts.ld8);
-// How far past LD8 the map may be moved: about five miles, so a square map on a phone can still show all of LD8, which is wide.
-const EDGE: BBox = [LD8[0] - 0.08, LD8[1] - 0.08, LD8[2] + 0.08, LD8[3] + 0.08];
+// How far past LD8 the map may be moved; the street-map file is cut to the same area (src/lib/map-area.ts).
+const EDGE = mapEdge(precincts.ld8);
 const MAPLIBRE = '/lib/maplibre-gl.js';
 const PMTILES = '/lib/pmtiles.js';
 const MAPLIBRE_CSS = '/lib/maplibre-gl.css';

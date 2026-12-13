@@ -296,8 +296,14 @@ try {
   where = 'finder map: an address';
   await mapPage.goto(`${base}/find-your-precinct`);
   await mapPage.getByLabel('Your home address').fill(GEOCODER.inLd8);
-  await mapPage.getByRole('button', { name: 'Find my precinct' }).click();
+  // Wait for the answer page: WebKit can still be showing the form page after the click, and its map would draw before the answer
+  // replaces it.
+  await Promise.all([
+    mapPage.waitForResponse((r) => r.request().method() === 'POST'),
+    mapPage.getByRole('button', { name: 'Find my precinct' }).click(),
+  ]);
   await mapPage.waitForLoadState();
+  await mapPage.locator('section[aria-labelledby="result-title"]').waitFor();
   const canvas = mapPage.locator('#precinct-map canvas');
   const failed = mapPage.getByText('The map couldn’t be shown in this browser');
   await canvas.or(failed).first().waitFor({ timeout: 20_000 });
