@@ -53,7 +53,17 @@ types). To start over, stop the dev server and delete `.wrangler/state/`.
 | `npm run build`   | Production build to `dist/`                   |
 | `npm run preview` | Build, then serve on the real Workers runtime |
 | `npm run deploy`  | Build, then `wrangler deploy`                 |
-| `npm run check`   | `astro check` (type-check `.astro` + TS)      |
+| `npm run typecheck` | `astro check` for the site, `tsc` for `tools/` |
+| `npm test`        | Unit tests: date formatting, PDF links, the EmDash seed, Lighthouse budget rules |
+| `npm run check`   | Biome lint + format (warnings fail); `npm run fix` applies safe fixes |
+| `npm run smoke`   | Playwright through every page with axe, light/dark, phone/desktop (`SMOKE_BROWSER=firefox\|webkit` for the others) |
+| `npm run lighthouse` | Lighthouse budgets on every kind of page, phone and desktop |
+
+`smoke` and `lighthouse` run the production build: `npm run build` first, and
+`npx playwright install chromium` once. They start the built Worker locally
+with a database of their own, filled with made-up content
+([`tools/lib/sample-content.ts`](tools/lib/sample-content.ts)), so they never
+touch `.wrangler/state/` or Cloudflare.
 
 ---
 
@@ -97,7 +107,8 @@ matches. CI checks that the seed applies to an empty database.
 ## Deployment (Cloudflare Workers)
 
 Merging to `main` deploys (`.github/workflows/deploy.yml`). Pull requests run
-the type check, the build, and the seed check (`.github/workflows/ci.yml`).
+every check above, with the smoke test in Chromium, Firefox and WebKit
+(`.github/workflows/ci.yml`).
 Agents can't push under `.github/workflows/`, so workflow changes are drafted in
 [`ci-proposed/`](ci-proposed/) and moved into place by a maintainer. Worker config is
 [`wrangler.jsonc`](wrangler.jsonc): the custom domain, D1 (`DB`), R2
@@ -177,5 +188,4 @@ turn on EmDash's i18n for that locale. English URLs don't change.
 - Officials directory page
 - Google Calendar embed URL ([`src/lib/site.ts`](src/lib/site.ts))
 - `public/_headers` with CSP / `X-Frame-Options` / etc.
-- Lighthouse CI and a broken-link check
-- `dependabot.yml` (npm + github-actions)
+- A broken-link check
