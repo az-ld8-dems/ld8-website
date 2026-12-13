@@ -17,7 +17,7 @@ Frostline's. If Frostline comes in, rename them as the tracker does (`--ld8-acce
 | Piece | From | Where |
 | --- | --- | --- |
 | Tokens: color light and dark, type, space, radius, shadow | LD8 `tokens.json` | `src/styles/tokens.css` |
-| Fonts: Barlow Condensed 700 and Public Sans variable, Latin subset WOFF2, self-hosted (the CSP allows `font-src 'self'` only) | LD8 `fonts/`, the same files as the tracker | `public/fonts/`, `@font-face` in `tokens.css` |
+| Fonts: Barlow Condensed 700 and Public Sans variable, Latin subset WOFF2, self-hosted (the CSP allows `font-src 'self'` only) | LD8 `fonts/`, the same files as the tracker | `public/fonts/`, `@font-face` in `tokens.css`. The EmDash admin keeps its own Noto Sans, vendored in `vendor/fonts/noto-sans/` (vendor/README.md) |
 | Logo: the state-outline wordmark, and its dark-theme variant | LD8 `assets/Logos/`, as WebP (the tracker's copies) | `public/img/`, swapped with `<picture>` and a `prefers-color-scheme: dark` source, so no JavaScript |
 | Site icon: navy square, gold sun, white bridge | LD8 `ld8-icon.svg` (a draft; the tracker's `favicon.svg`) | `public/favicon.svg` |
 | Header: sticky, logo left, nav and the Donate button right, a hard 2px line (`shadow-header`), not a blur; wraps on phones, no menu | LD8 Header | `Header.astro` |
