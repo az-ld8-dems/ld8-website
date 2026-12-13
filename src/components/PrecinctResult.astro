@@ -1,0 +1,57 @@
+---
+/**
+ * One precinct's answer on the finder page: its name, number and districts, who represents it, and how to get involved. Rendered by the
+ * server for an address or a picked precinct, and once more inside a <template> (no precinct), which the map's script fills in for a
+ * precinct picked on the map or found from the device's location. The fields it fills are marked with data-field.
+ */
+import { defaultLocale } from '../i18n/config';
+import { useTranslations } from '../i18n/utils';
+import type { Precinct } from '../lib/precincts';
+
+interface Props {
+  /** Left out for the template. */
+  precinct?: Pick<Precinct, 'name' | 'number' | 'cd' | 'voters'>;
+  /** "Your precinct" for an address, "Precinct" for one picked from the list. */
+  heading: string;
+}
+
+const { precinct, heading } = Astro.props;
+const t = useTranslations(defaultLocale);
+const POLLING_PLACE = 'https://recorder.maricopa.gov/pollingplace';
+---
+
+<h2 id="result-title" tabindex="-1" data-field="heading">{precinct ? `${heading}: ${precinct.name}` : heading}</h2>
+<slot />
+<p data-field="no-voters" hidden={precinct ? precinct.voters : true}>{t('finder.noVoters')}</p>
+<dl class="finder-facts">
+  <div>
+    <dt>{t('finder.precinctNumber')}</dt>
+    <dd data-field="number">{precinct?.number}</dd>
+  </div>
+  <div>
+    <dt>{t('finder.ld')}</dt>
+    <dd>8</dd>
+  </div>
+  <div>
+    <dt>{t('finder.cd')}</dt>
+    <dd data-field="cd">{precinct?.cd}</dd>
+  </div>
+</dl>
+<h3>{t('finder.representatives')}</h3>
+<p>
+  <a href="/officials">{t('finder.seeOfficials')}</a>
+</p>
+<h3>{t('finder.pcTitle')}</h3>
+<p>{t('finder.pcIntro')}</p>
+<ul>
+  <li>
+    <a href="/become-a-pc">{t('finder.becomePc')}</a>
+  </li>
+  <li>
+    <a href="/contact">{t('finder.contactPc')}</a>
+  </li>
+</ul>
+<p>
+  <a href={POLLING_PLACE}>{t('finder.votingPlace')}</a>
+</p>
+

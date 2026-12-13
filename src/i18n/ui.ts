@@ -102,6 +102,24 @@ export const ui = {
     'finder.choose': 'That address is in more than one place. Pick yours:',
     'finder.chooseNone': 'Not listed? Add your city or ZIP code and search again below.',
     'finder.chooseMore': 'Only the first few are listed. Add your city or ZIP code and search again below.',
+    'finder.precinctHeading': 'Precinct',
+    'finder.pickTitle': 'Or look up any LD8 precinct',
+    'finder.pickLabel': 'Precinct',
+    'finder.pickShow': 'Show precinct',
+    'finder.mapLabel': 'Map of LD8’s precincts',
+    'finder.mapNote':
+      'Pick a precinct on the map to see it. The map is a picture: with a keyboard or screen reader, use the list of precincts instead.',
+    'finder.mapFailed': 'The map couldn’t be shown in this browser. The list of precincts works the same way.',
+    'finder.useLocation': 'Use my location',
+    'finder.locating': 'Finding your location…',
+    'finder.locationDenied': 'Your browser didn’t share your location. Type your address instead.',
+    'finder.locationFailed': 'Your location couldn’t be found. Type your address instead.',
+    'finder.locationNote':
+      'Found from your device’s location, which can be off by a block or more. Near a precinct line, search with your address to be sure.',
+    'finder.outsideLocationTitle': 'This location is outside LD8',
+    'finder.outsideLocation': 'Search with your address to see the districts you vote in.',
+    'finder.privacyLocation':
+      'With “Use my location,” your precinct is looked up in your browser. Your location isn’t sent to us or anyone else.',
     'finder.notFoundTitle': 'We couldn’t find that address',
     'finder.notFound':
       'Include the street number, the street, and the city or ZIP code. A new address can take a while to reach the Census’s records: try a neighbor’s address, or the County’s lookup:',

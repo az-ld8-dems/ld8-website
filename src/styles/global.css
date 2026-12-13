@@ -289,6 +289,18 @@ hr {
   line-height: 26px;
   resize: vertical;
 }
+/* `appearance: none` takes away a select's arrow, so it's drawn back: a chevron in the ink color of each theme. */
+.field select {
+  padding-inline-end: calc(var(--space-sm) + 20px);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2314202e' stroke-width='2'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--space-sm) center;
+}
+@media (prefers-color-scheme: dark) {
+  .field select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23eef2f7' stroke-width='2'/%3E%3C/svg%3E");
+  }
+}
 
 /* ==========================================================================
    Rich text rendered from the CMS (`.prose`)
