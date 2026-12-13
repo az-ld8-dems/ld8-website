@@ -1,7 +1,7 @@
 // Smoke test: drives the built site in a real browser against a local Worker with made-up content (tools/lib/test-server.ts).
 // Checks that every page renders what the CMS holds (and hides what it shouldn't: drafts, past events), that the navigation and the
 // detail links work, and, on every page in light and dark and at phone and desktop width: no console errors, no failed requests,
-// nothing overflows sideways, exactly one h1, and axe finds no violations.
+// nothing overflows sideways, exactly one h1, no <script> at all, and axe finds no violations.
 // Usage: [SMOKE_BROWSER=chromium|firefox|webkit] node tools/smoke.ts     (after `npm run build`)
 // Dev-only: needs `npx playwright install <browser>` once.
 import AxeBuilder from '@axe-core/playwright';
@@ -111,6 +111,10 @@ try {
       where = `${path} (${label})`;
       const res = await page.goto(`${base}${path}`);
       expect(where, res?.status() === status, `status ${res?.status()}, expected ${status}`);
+      // Public pages are plain HTML: no script at all. React and the other bundles in dist/ are for the EmDash admin only.
+      // Counted before axe, which adds its own.
+      const scripts = await page.locator('script').count();
+      expect(where, scripts === 0, `${scripts} <script> element(s) on a public page`);
       const found = await page.getByText(shows, { exact: false }).first().isVisible();
       expect(where, found, `does not show "${shows}"`);
       await check(page, where);
