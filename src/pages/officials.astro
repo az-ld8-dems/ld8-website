@@ -1,5 +1,5 @@
 ---
-import { PortableText } from 'emdash/ui';
+import { Image, PortableText } from 'emdash/ui';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
@@ -19,6 +19,9 @@ const officials = await listOfficials();
     {
       officials.map((o) => (
         <li class="official">
+          {/* The name is right beside it, so the photo is decorative here (its alt text stays in the media library). */}
+          {o.data.photo && <Image class="official__photo" image={o.data.photo} alt="" width={160} height={160} />}
+          <div class="official__text">
           <h2 class="official__name">{o.data.title}</h2>
           {o.data.office && <p class="official__office">{o.data.office}</p>}
           {o.data.content && (
@@ -38,6 +41,7 @@ const officials = await listOfficials();
               ))}
             </ul>
           )}
+          </div>
         </li>
       ))
     }
@@ -51,8 +55,21 @@ const officials = await listOfficials();
     padding: 0;
   }
   .official {
+    display: flex;
+    gap: var(--space-md);
+    align-items: flex-start;
     padding-bottom: var(--space-md);
     border-bottom: 1px solid var(--color-border);
+  }
+  .official :global(.official__photo) {
+    flex: none;
+    width: 5rem;
+    height: 5rem;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .official__text {
+    min-width: 0;
   }
   .official__name {
     margin: 0;
