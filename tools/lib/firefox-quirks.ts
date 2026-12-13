@@ -13,4 +13,11 @@ export const firefoxQuirks: { label: string; re: RegExp }[] = [
     label: 'Firefox cannot create a WebGL context here',
     re: /^\[JavaScript Warning: "Failed to create WebGL context/,
   },
+  {
+    // The precinct map loads MapLibre after the page is idle. When a test submits the form before that finishes, the page is left
+    // mid-import and Firefox warns that the module failed to load. Chromium and WebKit stay quiet, and the smoke test already ignores
+    // the aborted request. Only the map's own files under /lib/; a missing file still fails the run as a 404.
+    label: 'a map module import cut off by leaving the page',
+    re: /^\[JavaScript Warning: "Loading failed for the module with source “https?:\/\/127\.0\.0\.1:\d+\/lib\/[\w.-]+\.js”\./,
+  },
 ];
