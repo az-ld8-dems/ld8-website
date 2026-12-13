@@ -1,5 +1,6 @@
 import { type EmDashCollections, getEmDashCollection, getEmDashEntry } from 'emdash';
 import { defaultLocale, type Locale } from '../i18n/config';
+import { districtOf, type Representative } from './representatives';
 
 /**
  * Content reads from EmDash (D1), on each request. Public queries only return
@@ -49,6 +50,16 @@ export function getDocument(slug: string) {
 
 export function listOfficials(locale: Locale = defaultLocale) {
   return list('officials', { locale, orderBy: { sort_order: 'asc', title: 'asc' } });
+}
+
+/** The officials, for the precinct finder's answer (src/lib/representatives.ts says who represents a precinct). */
+export async function listRepresentatives(locale: Locale = defaultLocale): Promise<Representative[]> {
+  return (await listOfficials(locale)).map((o) => ({
+    slug: o.id,
+    title: o.data.title,
+    office: o.data.office,
+    cd: districtOf(o.data.congressional_district),
+  }));
 }
 
 export function getPage(slug: string) {
