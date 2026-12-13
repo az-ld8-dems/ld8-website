@@ -21,5 +21,5 @@ export const mainNav: NavItem[] = [
   { key: 'nav.documents', path: '/documents' },
   { key: 'nav.contact', path: '/contact' },
   // TODO: replace with the committee's real ActBlue contribution URL.
-  { key: 'nav.donate', path: 'https://secure.actblue.com/donate/azld8dems', external: true },
+  { key: 'nav.donate', path: 'https://secure.actblue.com/donate/democrats-ld8', external: true },
 ];
