@@ -1,31 +1,65 @@
 /* ==========================================================================
-   Design tokens — the whole design system lives here.
-   Contrast ratios noted against #ffffff; all body text combinations meet
-   WCAG 2.1 AA (>= 4.5:1 normal text, >= 3:1 large text & UI).
+   Design tokens: the Arizona LD8 Democrats design system's (docs/design.md),
+   with its names and values. Light first; dark follows the browser setting.
+   Contrast (from the design system): ink 15:1 on bg in light, 14:1 in dark;
+   muted 7:1 light, 8:1 dark; white on brand and on accent 4.5:1 or better;
+   border-strong 3:1 against bg and surface-raised.
    ========================================================================== */
 
+/* Self-hosted, Latin subset (English and Spanish), 41 KB together. Never from Google. */
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("/fonts/BarlowCondensed-Bold-latin.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Public Sans";
+  src: url("/fonts/PublicSans-Variable-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
-  /* ---------- Color: primitives ---------- */
-  --color-white: #ffffff;
+  color-scheme: light dark;
 
-  /* ---------- Color: brand ---------- */
-  --color-primary: #0b3d91; /* deep blue  — ~10.4:1 on white */
-  --color-primary-hover: #082c68; /*            — ~13.8:1 on white */
-  --color-accent: #b31942; /* flag red   — ~7.0:1 on white */
-  --color-accent-hover: #8a1234; /*            — ~9.7:1 on white */
+  /* ---------- Color ---------- */
+  --bg: #faf7f2; /* page: warm paper */
+  --surface: #f1ece3; /* panels, footer, wells */
+  --surface-raised: #fff; /* cards and inputs */
+  --ink: #14202e;
+  --muted: #4a5566;
+  --border: #d9d2c5; /* hairlines; never the only cue for a control */
+  --border-strong: #7a8394; /* form control borders */
+  --brand: #1f497d; /* the logo blue: links, primary buttons, current nav */
+  --brand-strong: #12294a;
+  --brand-tint: #e3ebf5;
+  --on-brand: #fff;
+  --accent: #b4501f; /* Sonoran copper: the one call to action per view */
+  --accent-strong: #8a3a13;
+  --on-accent: #fff;
+  --sun: #f2b84b; /* desert gold: decoration only, never text on light */
+  --deep: #12294a; /* dark feature ground: the footer's legal band */
+  --on-deep: #fff;
+  --focus: #1f497d;
+  --success: #2f6b4f;
+  --danger: #a3262a;
+  --shadow-card: 0 1px 2px #14202e1f, 0 4px 12px #14202e14;
+  --shadow-header: 0 2px 0 #d9d2c5;
 
-  /* ---------- Color: semantic ---------- */
-  --color-bg: var(--color-white);
-  --color-surface: #f4f6f9; /* subtle panel background */
-  --color-ink: #14181f; /* body text  — ~15.8:1 on white */
-  --color-muted: #4a5262; /* secondary  — ~7.4:1 on white */
-  --color-border: #d6dae1;
-  --color-link: var(--color-primary);
-  --color-link-hover: var(--color-primary-hover);
-  --color-focus: #0b3d91;
-  --color-on-dark: var(--color-white);
+  /* ---------- Type ---------- */
+  --font-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-sans: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --text-small: 13px;
+  --line-small: 20px;
+  --text-lead: 20px;
+  --line-lead: 30px;
+  --measure: 68ch;
 
-  /* ---------- Spacing scale ---------- */
+  /* ---------- Spacing ---------- */
   --space-3xs: 0.125rem;
   --space-2xs: 0.25rem;
   --space-xs: 0.5rem;
@@ -36,27 +70,15 @@
   --space-2xl: 3rem;
   --space-3xl: 4.5rem;
 
-  /* ---------- Typography ---------- */
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --font-serif: Georgia, "Times New Roman", serif;
-  --line-tight: 1.2;
-  --line-body: 1.6;
-
-  /* modular scale ~1.25 */
-  --step--1: 0.8rem;
-  --step-0: 1rem;
-  --step-1: 1.25rem;
-  --step-2: 1.5rem;
-  --step-3: 1.875rem;
-  --step-4: 2.25rem;
-  --step-5: 2.75rem;
-
-  /* ---------- Layout ---------- */
+  /* ---------- Shape and layout ---------- */
+  --radius-sm: 4px;
+  --radius: 8px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
   --container-max: 72rem;
   --container-narrow: 42rem;
   --gutter: var(--space-md);
-  --radius: 6px;
-  --radius-lg: 12px;
+  --target: 44px; /* smallest control height; 48px on touch, below */
 
   /* ---------- Breakpoints (reference only) ----------
      Custom properties do not work inside @media conditions, so these literal
@@ -69,12 +91,40 @@
   */
 }
 
-/* Scale a few things up past the `md` breakpoint. */
 @media (min-width: 48em) {
   :root {
     --gutter: var(--space-lg);
-    --step-3: 2.25rem;
-    --step-4: 3rem;
-    --step-5: 3.75rem;
+  }
+}
+
+/* Android asks for 48dp, iOS for 44pt: 48px meets both. */
+@media (pointer: coarse) {
+  :root {
+    --target: 48px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1a2b;
+    --surface: #162539;
+    --surface-raised: #1c2f47;
+    --ink: #eef2f7;
+    --muted: #a9b6c8;
+    --border: #2f4560;
+    --border-strong: #7f93ad;
+    --brand: #8db4e8;
+    --brand-strong: #b9d3f3;
+    --brand-tint: #1d3250;
+    --on-brand: #0e1a2b;
+    --accent: #f2a36b;
+    --accent-strong: #f7bf94;
+    --on-accent: #1a0e06;
+    --deep: #0a1322;
+    --focus: #8db4e8;
+    --success: #7fcf9f;
+    --danger: #f19a9a;
+    --shadow-card: 0 1px 2px #00000066;
+    --shadow-header: 0 2px 0 #2f4560;
   }
 }
