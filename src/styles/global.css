@@ -11,6 +11,16 @@
 html {
   -webkit-tap-highlight-color: var(--brand-tint);
 }
+/* No double-tap zoom or tap delay on controls. */
+a,
+button,
+input,
+select,
+textarea,
+summary {
+  touch-action: manipulation;
+}
+
 /* Room for the sticky header (Header.astro) when the page jumps to an anchor. */
 @media (min-width: 48em) {
   html {
@@ -172,16 +182,6 @@ hr {
 .skip-link:focus {
   transform: translateY(0);
   color: var(--on-brand);
-}
-
-/* No double-tap zoom or tap delay on controls. */
-a,
-button,
-input,
-select,
-textarea,
-summary {
-  touch-action: manipulation;
 }
 
 /* ==========================================================================
