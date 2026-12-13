@@ -1,18 +1,32 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "azld8dems",
-  "main": "@astrojs/cloudflare/entrypoints/server",
+  "main": "./src/worker.ts",
   "compatibility_date": "2026-09-03",
   "compatibility_flags": ["nodejs_compat"],
+
+  // The board demo. Move to azld8dems.org (and www) at cutover. A custom domain
+  // makes `wrangler deploy` create the DNS record and certificate; the zone must
+  // be in the same Cloudflare account as this Worker.
+  "routes": [{ "pattern": "azld8cures.com", "custom_domain": true }],
+
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS"
   },
+
+  // EmDash content (D1) and media (R2). `wrangler deploy` creates both on the
+  // first deploy if they don't exist; the database_id is filled in after that
+  // (see README → Deployment) so CI can run `emdash migrate` against it.
+  "d1_databases": [{ "binding": "DB", "database_name": "azld8dems" }],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "azld8dems-media" }],
+
+  // EmDash's scheduled jobs: scheduled publishing and backups.
+  "triggers": { "crons": ["*/5 * * * *"] },
+
   "observability": {
     "enabled": true
   }
-  // Secrets (KEYSTATIC_GITHUB_CLIENT_ID / _SECRET, KEYSTATIC_SECRET) are NOT set
-  // here. Local: put them in `.dev.vars`. Production: `npx wrangler secret put <KEY>`
-  // or the Cloudflare dashboard. PUBLIC_KEYSTATIC_GITHUB_APP_SLUG is build-time
-  // (read from `.env`) so it does not need to be a Worker var.
+  // Secrets are NOT set here. EMDASH_ENCRYPTION_KEY: `npx wrangler secret put
+  // EMDASH_ENCRYPTION_KEY` (production) or `.env` (local).
 }

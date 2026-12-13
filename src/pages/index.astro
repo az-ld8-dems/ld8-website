@@ -4,21 +4,15 @@ import { mainNav } from '../i18n/nav';
 import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
 import { listPosts, listUpcomingEvents } from '../lib/content';
+import { formatDate, isoDate } from '../lib/format';
 
 const t = useTranslations(defaultLocale);
 const donate = mainNav.find((i) => i.key === 'nav.donate');
 
-const [posts, events] = await Promise.all([
-  listPosts(),
-  listUpcomingEvents(),
+const [latestPosts, nextEvents] = await Promise.all([
+  listPosts(undefined, 3),
+  listUpcomingEvents(undefined, 3),
 ]);
-const latestPosts = posts.slice(0, 3);
-const nextEvents = events.slice(0, 3);
-
-const dateFmt = new Intl.DateTimeFormat('en-US', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-});
 ---
 
 <BaseLayout title={t('site.name')} description={t('site.tagline')}>
@@ -51,12 +45,10 @@ const dateFmt = new Intl.DateTimeFormat('en-US', {
         <ul role="list" class="card-list">
           {nextEvents.map((e) => (
             <li>
-              <h3>{e.entry.title}</h3>
+              <h3><a href={`/events/${e.id}`}>{e.data.title}</a></h3>
               <p>
-                <time datetime={e.entry.startDateTime}>
-                  {dateFmt.format(new Date(e.entry.startDateTime))}
-                </time>
-                {e.entry.locationName ? ` · ${e.entry.locationName}` : ''}
+                <time datetime={isoDate(e.data.starts_at)}>{formatDate(e.data.starts_at, 'dateTime')}</time>
+                {e.data.location_name ? ` · ${e.data.location_name}` : ''}
               </p>
             </li>
           ))}
@@ -75,8 +67,8 @@ const dateFmt = new Intl.DateTimeFormat('en-US', {
         <ul role="list" class="card-list">
           {latestPosts.map((p) => (
             <li>
-              <h3>{p.entry.title}</h3>
-              <p>{p.entry.summary}</p>
+              <h3><a href={`/news/${p.id}`}>{p.data.title}</a></h3>
+              {p.data.excerpt && <p>{p.data.excerpt}</p>}
             </li>
           ))}
         </ul>

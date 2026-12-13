@@ -3,22 +3,21 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import { defaultLocale } from '../../i18n/config';
 import { useTranslations } from '../../i18n/utils';
 import { listUpcomingEvents } from '../../lib/content';
+import { eventTypeLabels, formatDate, isoDate } from '../../lib/format';
+import { GOOGLE_CALENDAR_EMBED_URL } from '../../lib/site';
 
 const t = useTranslations(defaultLocale);
 const events = await listUpcomingEvents();
 
-const dateFmt = new Intl.DateTimeFormat('en-US', {
-  dateStyle: 'full',
-  timeStyle: 'short',
-});
-
-const typeLabels: Record<string, string> = {
-  'monthly-meeting': 'Monthly meeting',
-  'candidate-event': 'Candidate event',
-  'volunteer-fair': 'Volunteer fair',
-  fundraiser: 'Fundraiser',
-  other: 'Event',
-};
+// Google's embed takes a `ctz` parameter; without it the calendar shows times
+// in the viewer's zone, which is wrong for anyone out of state.
+const calendarSrc = GOOGLE_CALENDAR_EMBED_URL
+  ? (() => {
+      const url = new URL(GOOGLE_CALENDAR_EMBED_URL);
+      url.searchParams.set('ctz', 'America/Phoenix');
+      return url.toString();
+    })()
+  : null;
 ---
 
 <BaseLayout
@@ -27,33 +26,53 @@ const typeLabels: Record<string, string> = {
 >
   <h1>{t('nav.events')}</h1>
 
-  {
-    events.length === 0 ? (
-      <p>{t('events.empty')}</p>
-    ) : (
-      <ul role="list" class="event-list">
-        {events.map((e) => (
-          <li class="event-list__item">
-            <p class="event-list__kind">
-              {typeLabels[e.entry.eventType] ?? typeLabels.other}
-            </p>
-            <h2 class="event-list__title">{e.entry.title}</h2>
-            <p class="event-list__meta">
-              <time datetime={e.entry.startDateTime}>
-                {dateFmt.format(new Date(e.entry.startDateTime))}
-              </time>
-              {e.entry.locationName && <><br />{e.entry.locationName}</>}
-            </p>
-            {e.entry.link && (
-              <p>
-                <a class="button button--ghost" href={e.entry.link}>
-                  {t('action.rsvp')}
-                </a>
+  <section aria-labelledby="upcoming-heading">
+    <h2 id="upcoming-heading">{t('events.upcoming')}</h2>
+    {
+      events.length === 0 ? (
+        <p>{t('events.empty')}</p>
+      ) : (
+        <ul role="list" class="event-list">
+          {events.map((e) => (
+            <li class="event-list__item">
+              <p class="event-list__kind">{eventTypeLabels[e.data.event_type ?? 'other']}</p>
+              <h3 class="event-list__title">
+                <a href={`/events/${e.id}`}>{e.data.title}</a>
+              </h3>
+              <p class="event-list__meta">
+                <time datetime={isoDate(e.data.starts_at)}>{formatDate(e.data.starts_at, 'dateTimeFull')}</time>
+                {e.data.location_name && <><br />{e.data.location_name}</>}
               </p>
-            )}
-          </li>
-        ))}
-      </ul>
+              {e.data.link && (
+                <p>
+                  <a class="button button--ghost" href={e.data.link}>{t('action.rsvp')}</a>
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </section>
+
+  {
+    calendarSrc && (
+      <section aria-labelledby="calendar-heading" class="calendar">
+        <h2 id="calendar-heading">{t('events.calendar')}</h2>
+        <div class="calendar__frame">
+          <iframe
+            src={calendarSrc}
+            title={t('events.calendarTitle')}
+            loading="lazy"
+            referrerpolicy="no-referrer"
+          />
+        </div>
+        <p>
+          <a href={calendarSrc} target="_blank" rel="noopener noreferrer">
+            {t('events.openCalendar')}
+          </a>
+        </p>
+      </section>
     )
   }
 </BaseLayout>
@@ -81,5 +100,21 @@ const typeLabels: Record<string, string> = {
   }
   .event-list__meta {
     color: var(--color-muted);
+  }
+
+  .calendar {
+    margin-top: var(--space-2xl);
+  }
+  .calendar__frame {
+    aspect-ratio: 4 / 3;
+    min-height: 28rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .calendar__frame iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
   }
 </style>

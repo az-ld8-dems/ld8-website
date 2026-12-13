@@ -1,0 +1,127 @@
+// Lighthouse budgets for the site's pages (adapted from the cure tracker's). Serves the built site with made-up content
+// (tools/lib/test-server.ts; run `npm run build` first), runs Lighthouse on
+// each page for a phone (the default mobile emulation with simulated slow 4G) and for a desktop, and fails when a category score or a
+// metric is outside its budget. A page that misses a timing budget is measured twice more and judged on the median of the three, so one
+// slow run on a busy machine does not fail the build; tools/lib/lighthouse-budgets.ts has the rules and the tests.
+// Usage: node tools/lighthouse.ts [report-dir]    (writes one JSON report per page and form factor if report-dir is given)
+// Dev-only: needs `npm install` and `npx playwright install chromium` (it launches Playwright's Chromium).
+
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import lighthouse from 'lighthouse';
+import desktopConfig from 'lighthouse/core/config/desktop-config.js';
+import { chromium } from 'playwright';
+import { budgets, type LhrLike, type Loosened, measurePage } from './lib/lighthouse-budgets.ts';
+import { SAMPLE } from './lib/sample-content.ts';
+import { startTestServer } from './lib/test-server.ts';
+
+type Flags = NonNullable<Parameters<typeof lighthouse>[1]>;
+
+// One of each kind of page. No page has looser limits yet; the precinct map will (see the cure tracker's map page).
+const pages: { path: string; loosened?: Loosened }[] = [
+  { path: '/' },
+  { path: '/about' },
+  { path: '/news' },
+  { path: `/news/${SAMPLE.post.slug}` },
+  { path: '/events' },
+  { path: `/events/${SAMPLE.event.slug}` },
+  { path: '/documents' },
+  { path: `/documents/${SAMPLE.document.slug}` },
+  { path: '/contact' },
+];
+
+const reportDir = process.argv[2];
+if (reportDir) await mkdir(reportDir, { recursive: true });
+const server = await startTestServer();
+const chrome = await startChrome().catch(async (error: unknown) => {
+  await server.close();
+  throw error;
+});
+const problems: string[] = [];
+try {
+  for (const { path, loosened } of pages) {
+    const url = `${server.base}${path}`;
+    for (const form of ['mobile', 'desktop']) {
+      const flags: Flags = { port: chrome.port, output: 'json', onlyCategories: Object.keys(budgets.categories), logLevel: 'error' };
+      const tag = `${path} ${form}`;
+      const result = await measurePage(
+        tag,
+        async () => (await lighthouse(url, flags, form === 'desktop' ? desktopConfig : undefined))?.lhr ?? null,
+        loosened,
+      );
+      problems.push(...result.problems);
+      if (result.line) console.log(`${tag.padEnd(22)} ${result.line}`);
+      if (reportDir) await saveReports(reportDir, `${path.replaceAll('/', '_')}${form}`, result.lhrs);
+    }
+  }
+} finally {
+  await chrome.kill();
+  await server.close();
+}
+if (problems.length) {
+  console.log(`PROBLEMS:\n${problems.join('\n')}`);
+  process.exit(1);
+}
+console.log('lighthouse: ok');
+
+// Starts Playwright's Chromium with a debugging port for Lighthouse to connect to. This replaces chrome-launcher, which
+// takes GitHub's `ubuntu-slim` runner for WSL (its is-wsl check) and then looks for a Windows temp directory
+// ("mkdtemp '/mnt/undefined/Users/undefined/AppData/Local/lighthouse.XXXXXX'"). Port 0 lets the OS pick a free port;
+// Chromium prints it on stderr as "DevTools listening on ws://127.0.0.1:<port>/..." once it is ready.
+async function startChrome() {
+  if (!existsSync(chromium.executablePath()))
+    throw new Error("Playwright's Chromium is not installed here: run `npx playwright install chromium`");
+  const profile = await mkdtemp(join(tmpdir(), 'lighthouse-'));
+  const child = spawn(
+    chromium.executablePath(),
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--remote-debugging-port=0',
+      `--user-data-dir=${profile}`,
+      '--no-first-run',
+      '--no-default-browser-check',
+      ...(process.env.CI ? ['--no-sandbox'] : []),
+      'about:blank',
+    ],
+    { stdio: ['ignore', 'ignore', 'pipe'] },
+  );
+  const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
+  const port = await new Promise<number>((resolve, reject) => {
+    let log = '';
+    const timer = setTimeout(() => reject(new Error(`Chromium did not report a debugging port within 30 s:\n${log}`)), 30_000);
+    child.stderr.on('data', (chunk: Buffer) => {
+      log += chunk.toString();
+      const match = /DevTools listening on ws:\/\/[^:/]+:(\d+)\//.exec(log);
+      if (match?.[1]) {
+        clearTimeout(timer);
+        resolve(Number(match[1]));
+      }
+    });
+    void exited.then(() => {
+      clearTimeout(timer);
+      reject(new Error(`Chromium exited before it reported a debugging port:\n${log}`));
+    });
+  }).catch(async (error: unknown) => {
+    child.kill();
+    await rm(profile, { recursive: true, force: true });
+    throw error;
+  });
+  return {
+    port,
+    async kill() {
+      child.kill();
+      await exited;
+      await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    },
+  };
+}
+
+// One JSON report per run: the first as <name>.json, any rerun after a timing miss as <name>-run2.json and so on.
+async function saveReports(dir: string, name: string, lhrs: LhrLike[]) {
+  for (const [i, lhr] of lhrs.entries())
+    await writeFile(join(dir, `${name}${i === 0 ? '' : `-run${i + 1}`}.json`), JSON.stringify(lhr, null, 1));
+}

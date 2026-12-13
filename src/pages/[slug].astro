@@ -1,0 +1,19 @@
+---
+// Any other published Pages entry (e.g. /pc-resources, /district-facts) lives
+// at /{slug}. Routes with their own file (about, contact, …) take precedence.
+import { decodeSlug } from 'emdash';
+import { PortableText } from 'emdash/ui';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getPage } from '../lib/content';
+
+const slug = decodeSlug(Astro.params.slug);
+const page = slug ? await getPage(slug) : null;
+if (!page) return Astro.rewrite('/404');
+---
+
+<BaseLayout title={page.data.title} description={page.data.excerpt} narrow>
+  <h1>{page.data.title}</h1>
+  <div class="prose">
+    <PortableText value={page.data.content} />
+  </div>
+</BaseLayout>

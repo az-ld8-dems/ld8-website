@@ -23,3 +23,6 @@ node_modules/
 .DS_Store
 *.log
 npm-debug.log*
+
+# EmDash build output (written by `astro build`)
+.emdash/migrations.json

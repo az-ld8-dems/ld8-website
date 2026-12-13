@@ -1,65 +1,63 @@
-import { createReader } from '@keystatic/core/reader';
-import keystaticConfig from '../../keystatic.config';
+import { type EmDashCollections, getEmDashCollection, getEmDashEntry } from 'emdash';
 import { defaultLocale, type Locale } from '../i18n/config';
 
 /**
- * Read Keystatic content at build time.
+ * Content reads from EmDash (D1), on each request. Public queries only return
+ * published entries. Collection and field names come from .emdash/seed.json.
  *
- * `createReader` uses the Node filesystem, which is available while Astro
- * prerenders the (static) public pages. The Keystatic *admin* never uses this —
- * it talks to GitHub directly.
+ * Every helper throws on a query error rather than rendering an empty page, so
+ * a broken database shows up as a 500 in the logs instead of a silent "no posts".
  */
-export const reader = createReader(process.cwd(), keystaticConfig);
 
-// Collection keys are generated as `${name}_${locale}` (see keystatic.config.ts).
-// The reader's types don't index well by a computed string, so narrow here.
-const collections = reader.collections as unknown as Record<
-  string,
-  {
-    all: () => Promise<Array<{ slug: string; entry: Record<string, any> }>>;
-    read: (slug: string) => Promise<Record<string, any> | null>;
-  }
->;
+// Each collection's data type comes from emdash-env.d.ts, which EmDash generates
+// from the schema when the dev server starts (keep it committed and up to date).
+type Collection = keyof EmDashCollections;
+type Filter = Parameters<typeof getEmDashCollection>[1];
 
-export async function listPosts(locale: Locale = defaultLocale) {
-  const entries = await collections[`posts_${locale}`].all();
-  return entries
-    .filter((e) => !e.entry.draft)
-    .sort(
-      (a, b) =>
-        new Date(b.entry.publishDate).getTime() -
-        new Date(a.entry.publishDate).getTime(),
-    );
+async function list<C extends Collection>(collection: C, options: Filter = {}) {
+  const { entries, error } = await getEmDashCollection(collection, options);
+  if (error) throw error;
+  return entries;
 }
 
-export async function listEvents(locale: Locale = defaultLocale) {
-  const entries = await collections[`events_${locale}`].all();
-  return entries.sort(
-    (a, b) =>
-      new Date(a.entry.startDateTime).getTime() -
-      new Date(b.entry.startDateTime).getTime(),
-  );
+async function one<C extends Collection>(collection: C, slug: string) {
+  const { entry, error } = await getEmDashEntry(collection, slug);
+  if (error) throw error;
+  return entry ?? null;
 }
 
-/** Events whose start (or end, if given) is in the future. */
-export async function listUpcomingEvents(locale: Locale = defaultLocale) {
+export function listPosts(locale: Locale = defaultLocale, limit?: number) {
+  return list('posts', { locale, limit, orderBy: { published_at: 'desc' } });
+}
+
+export function getPost(slug: string) {
+  return one('posts', slug);
+}
+
+/** Events that haven't ended yet, soonest first. */
+export async function listUpcomingEvents(locale: Locale = defaultLocale, limit?: number) {
+  const events = await list('events', { locale, orderBy: { starts_at: 'asc' } });
   const now = Date.now();
-  const entries = await listEvents(locale);
-  return entries.filter((e) => {
-    const end = e.entry.endDateTime ?? e.entry.startDateTime;
-    return new Date(end).getTime() >= now;
-  });
+  const upcoming = events.filter((e) => new Date(e.data.ends_at ?? e.data.starts_at).getTime() >= now);
+  return limit ? upcoming.slice(0, limit) : upcoming;
 }
 
-export async function listOfficials(locale: Locale = defaultLocale) {
-  const entries = await collections[`officials_${locale}`].all();
-  return entries.sort((a, b) => (a.entry.order ?? 0) - (b.entry.order ?? 0));
+export function getEvent(slug: string) {
+  return one('events', slug);
 }
 
-export async function listPages(locale: Locale = defaultLocale) {
-  return collections[`pages_${locale}`].all();
+export function listDocuments(locale: Locale = defaultLocale) {
+  return list('documents', { locale, orderBy: { document_date: 'desc', title: 'asc' } });
 }
 
-export async function getPage(slug: string, locale: Locale = defaultLocale) {
-  return collections[`pages_${locale}`].read(slug);
+export function getDocument(slug: string) {
+  return one('documents', slug);
+}
+
+export function listOfficials(locale: Locale = defaultLocale) {
+  return list('officials', { locale, orderBy: { sort_order: 'asc', title: 'asc' } });
+}
+
+export function getPage(slug: string) {
+  return one('pages', slug);
 }

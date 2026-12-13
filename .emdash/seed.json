@@ -1,0 +1,125 @@
+{
+  "$schema": "https://emdashcms.com/seed.schema.json",
+  "version": "1",
+  "defaultLocale": "en",
+  "meta": {
+    "name": "Arizona LD8 Democrats",
+    "description": "Content types for azld8dems.org",
+    "author": "Arizona LD8 Democratic Committee"
+  },
+  "settings": {
+    "title": "Arizona LD8 Democrats",
+    "tagline": "Legislative District 8 Democratic Committee"
+  },
+  "collections": [
+    {
+      "slug": "posts",
+      "label": "News",
+      "labelSingular": "News post",
+      "description": "News and announcements",
+      "sortOrder": 1,
+      "supports": ["drafts", "revisions", "scheduling", "search", "seo"],
+      "urlPattern": "/news/{slug}",
+      "dateField": "publishedAt",
+      "fields": [
+        { "slug": "title", "label": "Title", "type": "string", "required": true, "searchable": true },
+        { "slug": "excerpt", "label": "Summary", "type": "text", "searchable": true, "validation": { "maxLength": 320 } },
+        { "slug": "featured_image", "label": "Hero image", "type": "image" },
+        { "slug": "content", "label": "Body", "type": "portableText", "searchable": true }
+      ]
+    },
+    {
+      "slug": "events",
+      "label": "Events",
+      "labelSingular": "Event",
+      "description": "Monthly meetings, candidate events, volunteer fairs and more",
+      "sortOrder": 2,
+      "supports": ["drafts", "revisions", "search"],
+      "urlPattern": "/events/{slug}",
+      "dateField": "starts_at",
+      "admin": { "listColumns": ["starts_at", "event_type"] },
+      "fields": [
+        { "slug": "title", "label": "Title", "type": "string", "required": true, "searchable": true },
+        {
+          "slug": "event_type",
+          "label": "Event type",
+          "type": "select",
+          "defaultValue": "monthly-meeting",
+          "validation": { "options": ["monthly-meeting", "candidate-event", "volunteer-fair", "fundraiser", "other"] }
+        },
+        { "slug": "starts_at", "label": "Starts", "type": "datetime", "required": true, "indexed": true },
+        { "slug": "ends_at", "label": "Ends (optional)", "type": "datetime" },
+        { "slug": "location_name", "label": "Location name", "type": "string" },
+        { "slug": "location_address", "label": "Address", "type": "text" },
+        { "slug": "link", "label": "Link (RSVP, map, livestream)", "type": "url" },
+        { "slug": "content", "label": "Description", "type": "portableText", "searchable": true }
+      ]
+    },
+    {
+      "slug": "documents",
+      "label": "Documents",
+      "labelSingular": "Document",
+      "description": "Bylaws, minutes, resolutions and other documents: readable on the page, with the PDF to download",
+      "sortOrder": 3,
+      "supports": ["drafts", "revisions", "search", "seo"],
+      "urlPattern": "/documents/{slug}",
+      "admin": { "listColumns": ["category", "document_date"] },
+      "fields": [
+        { "slug": "title", "label": "Title", "type": "string", "required": true, "searchable": true },
+        {
+          "slug": "category",
+          "label": "Category",
+          "type": "select",
+          "defaultValue": "other",
+          "validation": { "options": ["bylaws", "minutes", "resolutions", "pc-resources", "other"] }
+        },
+        { "slug": "document_date", "label": "Date (adopted or last revised)", "type": "string" },
+        { "slug": "excerpt", "label": "Summary", "type": "text", "searchable": true },
+        { "slug": "pdf", "label": "PDF", "type": "file", "validation": { "allowedMimeTypes": ["application/pdf"] } },
+        { "slug": "content", "label": "Text of the document", "type": "portableText", "searchable": true }
+      ]
+    },
+    {
+      "slug": "officials",
+      "label": "Officials",
+      "labelSingular": "Official",
+      "description": "Elected officials directory",
+      "sortOrder": 4,
+      "supports": ["drafts", "revisions"],
+      "routable": false,
+      "admin": { "listColumns": ["office", "sort_order"] },
+      "fields": [
+        { "slug": "title", "label": "Name", "type": "string", "required": true },
+        { "slug": "office", "label": "Office / title", "type": "string", "required": true },
+        { "slug": "sort_order", "label": "Sort order (lower first)", "type": "integer", "defaultValue": 100 },
+        { "slug": "photo", "label": "Photo", "type": "image" },
+        {
+          "slug": "links",
+          "label": "Website & social links",
+          "type": "repeater",
+          "validation": {
+            "subFields": [
+              { "slug": "label", "label": "Label", "type": "string", "required": true },
+              { "slug": "url", "label": "URL", "type": "url", "required": true }
+            ]
+          }
+        },
+        { "slug": "content", "label": "Bio", "type": "portableText" }
+      ]
+    },
+    {
+      "slug": "pages",
+      "label": "Pages",
+      "labelSingular": "Page",
+      "description": "About, Get Involved, Voting Info and other standalone pages",
+      "sortOrder": 5,
+      "supports": ["drafts", "revisions", "search", "seo"],
+      "urlPattern": "/{slug}",
+      "fields": [
+        { "slug": "title", "label": "Title", "type": "string", "required": true, "searchable": true },
+        { "slug": "excerpt", "label": "Description (search results and link previews)", "type": "text" },
+        { "slug": "content", "label": "Body", "type": "portableText", "searchable": true }
+      ]
+    }
+  ]
+}

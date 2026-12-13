@@ -37,9 +37,8 @@
   --space-3xl: 4.5rem;
 
   /* ---------- Typography ---------- */
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial,
-    sans-serif;
-  --font-serif: Georgia, 'Times New Roman', serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-serif: Georgia, "Times New Roman", serif;
   --line-tight: 1.2;
   --line-body: 1.6;
 

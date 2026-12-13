@@ -1,0 +1,20 @@
+{
+  // Type-checks the dev tools and the src/lib modules they import. Nothing is emitted: Node 24 runs the .ts files directly by
+  // stripping the types, which is why erasableSyntaxOnly and verbatimModuleSyntax are on and imports spell out the .ts extension.
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true
+  },
+  "include": ["./**/*.ts"]
+}

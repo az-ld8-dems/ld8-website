@@ -1,0 +1,71 @@
+---
+import { decodeSlug } from 'emdash';
+import { PortableText } from 'emdash/ui';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { defaultLocale } from '../../i18n/config';
+import { useTranslations } from '../../i18n/utils';
+import { getEvent } from '../../lib/content';
+import { eventTypeLabels, formatDate, isoDate } from '../../lib/format';
+
+const t = useTranslations(defaultLocale);
+const slug = decodeSlug(Astro.params.slug);
+const event = slug ? await getEvent(slug) : null;
+if (!event) return Astro.rewrite('/404');
+const d = event.data;
+---
+
+<BaseLayout title={d.title} description={`${formatDate(d.starts_at, 'dateTimeFull')}${d.location_name ? ` · ${d.location_name}` : ''}`} narrow>
+  <article>
+    <p class="event__kind">{eventTypeLabels[d.event_type ?? 'other']}</p>
+    <h1>{d.title}</h1>
+    <dl class="event__facts">
+      <dt>{t('events.when')}</dt>
+      <dd>
+        <time datetime={isoDate(d.starts_at)}>{formatDate(d.starts_at, 'dateTimeFull')}</time>
+        {d.ends_at && <> – <time datetime={isoDate(d.ends_at)}>{formatDate(d.ends_at, 'time')}</time></>}
+      </dd>
+      {
+        (d.location_name || d.location_address) && (
+          <>
+            <dt>{t('events.where')}</dt>
+            <dd>
+              {d.location_name}
+              {d.location_name && d.location_address && <br />}
+              {d.location_address && (
+                <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.location_address)}`}>
+                  {d.location_address}
+                </a>
+              )}
+            </dd>
+          </>
+        )
+      }
+    </dl>
+    {d.link && <p><a class="button" href={d.link}>{t('action.rsvp')}</a></p>}
+    {d.content && <div class="prose"><PortableText value={d.content} /></div>}
+  </article>
+  <p><a href="/events">← {t('action.backToEvents')}</a></p>
+</BaseLayout>
+
+<style>
+  .event__kind {
+    margin: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: var(--step--1);
+    font-weight: 700;
+    color: var(--color-accent);
+  }
+  .event__facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--space-2xs) var(--space-md);
+  }
+  .event__facts dt {
+    font-weight: 600;
+  }
+  .event__facts dd {
+    margin: 0;
+    white-space: pre-line;
+  }
+</style>

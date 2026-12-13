@@ -1,0 +1,205 @@
+// Smoke test: drives the built site in a real browser against a local Worker with made-up content (tools/lib/test-server.ts).
+// Checks that every page renders what the CMS holds (and hides what it shouldn't: drafts, past events), that the navigation and the
+// detail links work, and, on every page in light and dark and at phone and desktop width: no console errors, no failed requests,
+// nothing overflows sideways, exactly one h1, no <script> at all, and axe finds no violations.
+// Usage: [SMOKE_BROWSER=chromium|firefox|webkit] node tools/smoke.ts     (after `npm run build`)
+// Dev-only: needs `npx playwright install <browser>` once.
+import AxeBuilder from '@axe-core/playwright';
+import { type Browser, type BrowserContext, chromium, firefox, type Page, webkit } from 'playwright';
+import { chromiumQuirks } from './lib/chromium-quirks.ts';
+import { firefoxQuirks } from './lib/firefox-quirks.ts';
+import { SAMPLE } from './lib/sample-content.ts';
+import { startTestServer } from './lib/test-server.ts';
+import { webkitQuirks } from './lib/webkit-quirks.ts';
+
+const name = process.env.SMOKE_BROWSER || 'chromium';
+const launchers = { chromium, firefox, webkit };
+if (!(name in launchers)) {
+  console.error(`unknown SMOKE_BROWSER: ${name}`);
+  process.exit(2);
+}
+const launcher = launchers[name as keyof typeof launchers];
+console.log(`smoke: ${name}`);
+
+const problems: string[] = [];
+const problem = (where: string, what: string) => problems.push(`${where}: ${what}`);
+const expect = (where: string, ok: boolean, what: string) => {
+  if (!ok) problem(where, what);
+};
+// Known browser-specific console messages that were ignored, by label (tools/lib/*-quirks.ts); listed at the end.
+const quirks = { chromium: chromiumQuirks, firefox: firefoxQuirks, webkit: webkitQuirks }[name as keyof typeof launchers];
+const ignored = new Map<string, number>();
+
+// Every public page, and the text that proves it rendered its content. `status` is for the pages that answer 404 on purpose.
+const pages: { path: string; shows: string; status?: number }[] = [
+  { path: '/', shows: SAMPLE.event.title },
+  { path: '/about', shows: SAMPLE.about.title },
+  { path: '/get-involved', shows: 'Get Involved' },
+  { path: '/voting-info', shows: 'Voting Info' },
+  { path: '/news', shows: SAMPLE.post.title },
+  { path: `/news/${SAMPLE.post.slug}`, shows: 'The first paragraph of a made-up post.' },
+  { path: '/events', shows: SAMPLE.event.title },
+  { path: `/events/${SAMPLE.event.slug}`, shows: 'Sample Community Center' },
+  { path: '/documents', shows: SAMPLE.document.title },
+  { path: `/documents/${SAMPLE.document.slug}`, shows: 'Article I. Name' },
+  { path: `/${SAMPLE.page.slug}`, shows: 'Made-up resources.' },
+  { path: '/contact', shows: 'Send message' },
+  { path: '/no-such-page', shows: 'Page not found', status: 404 },
+];
+
+// The browser first: if it can't start, no server is left running.
+// Firefox on a runner with no graphics is told to try WebGL anyway, for the precinct map to come.
+const browser: Browser = await launcher.launch(name === 'firefox' ? { firefoxUserPrefs: { 'webgl.force-enabled': true } } : {});
+const server = await startTestServer().catch(async (error: unknown) => {
+  await browser.close();
+  throw error;
+});
+const base = server.base;
+
+function context(opts: { dark?: boolean; phone?: boolean } = {}): Promise<BrowserContext> {
+  return browser.newContext({
+    colorScheme: opts.dark ? 'dark' : 'light',
+    viewport: opts.phone ? { width: 375, height: 812 } : { width: 1280, height: 800 },
+    hasTouch: opts.phone === true,
+  });
+}
+
+// Collects what the page complains about while the test drives it. `allowed` are statuses this page is expected to get.
+function watch(page: Page, where: () => string, allowed: number[] = []): void {
+  page.on('console', (m) => {
+    const quirk = quirks.find((q) => q.re.test(m.text()));
+    if (quirk) {
+      ignored.set(quirk.label, (ignored.get(quirk.label) ?? 0) + 1);
+      return;
+    }
+    const expected = allowed.some((status) => m.text().includes(`status of ${status}`));
+    if ((m.type() === 'error' || m.type() === 'warning') && !expected) problem(where(), `console ${m.type()}: ${m.text()}`);
+  });
+  page.on('pageerror', (e) => problem(where(), `page error: ${e.message}`));
+  page.on('requestfailed', (r) => problem(where(), `request failed: ${r.url()} ${r.failure()?.errorText ?? ''}`));
+  page.on('response', (r) => {
+    if (r.status() >= 400 && !allowed.includes(r.status())) problem(where(), `${r.status()} for ${r.url()}`);
+  });
+}
+
+async function check(page: Page, where: string): Promise<void> {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  if (overflow > 0) problem(where, `the page overflows sideways by ${overflow}px`);
+  const h1s = await page.locator('h1').count();
+  expect(where, h1s === 1, `${h1s} h1 elements, expected 1`);
+  const axe = await new AxeBuilder({ page }).analyze();
+  for (const v of axe.violations) {
+    problem(
+      where,
+      `axe ${v.id} (${v.impact}): ${v.nodes
+        .map((n) => n.target.join(' '))
+        .slice(0, 3)
+        .join('; ')}`,
+    );
+  }
+}
+
+try {
+  // ---- every page, in four looks
+  for (const look of [{}, { dark: true }, { phone: true }, { phone: true, dark: true }]) {
+    const label = `${look.phone ? 'phone' : 'desktop'} ${look.dark ? 'dark' : 'light'}`;
+    const ctx = await context(look);
+    const page = await ctx.newPage();
+    let where = '';
+    watch(page, () => where, [404]);
+    for (const { path, shows, status = 200 } of pages) {
+      where = `${path} (${label})`;
+      const res = await page.goto(`${base}${path}`);
+      expect(where, res?.status() === status, `status ${res?.status()}, expected ${status}`);
+      // Public pages are plain HTML: no script at all. React and the other bundles in dist/ are for the EmDash admin only.
+      // Counted before axe, which adds its own.
+      const scripts = await page.locator('script').count();
+      expect(where, scripts === 0, `${scripts} <script> element(s) on a public page`);
+      const found = await page.getByText(shows, { exact: false }).first().isVisible();
+      expect(where, found, `does not show "${shows}"`);
+      await check(page, where);
+    }
+    await ctx.close();
+  }
+
+  // ---- what the content pages show and hide, and the links between them (desktop, light)
+  const ctx = await context();
+  const page = await ctx.newPage();
+  let where = 'flows';
+  watch(page, () => where, [404]);
+
+  where = 'home';
+  await page.goto(`${base}/`);
+  expect(where, await page.getByText(SAMPLE.post.title).isVisible(), 'the latest post is not listed');
+  expect(where, (await page.getByText('Sample draft that must not show').count()) === 0, 'a draft post is listed');
+  expect(where, (await page.getByText(SAMPLE.pastEvent.title).count()) === 0, 'a past event is listed');
+  // Every internal link in the main navigation leads to a page that answers.
+  const navLinks = await page.getByRole('navigation', { name: 'Primary' }).getByRole('link').all();
+  for (const link of navLinks) {
+    const href = (await link.getAttribute('href')) ?? '';
+    if (!href.startsWith('/')) continue;
+    const res = await page.request.get(`${base}${href}`);
+    expect(where, res.status() === 200, `nav link ${href} answered ${res.status()}`);
+  }
+
+  where = 'skip link';
+  await page.keyboard.press('Tab');
+  const focused = await page.evaluate(() => document.activeElement?.getAttribute('href'));
+  expect(where, focused === '#main-content', `the first Tab lands on ${focused}, not the skip link`);
+
+  where = 'news';
+  await page.goto(`${base}/news`);
+  await page.getByRole('link', { name: SAMPLE.post.title }).click();
+  await page.waitForURL(`**/news/${SAMPLE.post.slug}`);
+  expect(where, await page.getByRole('heading', { name: 'What happened' }).isVisible(), 'the post body has no heading');
+  const draft = await page.request.get(`${base}/news/sample-draft`);
+  expect(where, draft.status() === 404, `a draft post answers ${draft.status()}, not 404`);
+
+  where = 'events';
+  await page.goto(`${base}/events`);
+  expect(where, (await page.getByText(SAMPLE.pastEvent.title).count()) === 0, 'a past event is listed');
+  // 02:00 UTC is 7 pm in Arizona: the page must not show the server's (UTC) time.
+  expect(
+    where,
+    await page
+      .getByText(/at 7:00\s?PM/)
+      .first()
+      .isVisible(),
+    'the meeting does not show 7:00 PM Arizona time',
+  );
+  await page.getByRole('link', { name: SAMPLE.event.title }).click();
+  await page.waitForURL(`**/events/${SAMPLE.event.slug}`);
+  const map = await page.getByRole('link', { name: /100 Example St/ }).getAttribute('href');
+  expect(where, map?.startsWith('https://www.google.com/maps/search/') === true, `the address links to ${map}`);
+  expect(
+    where,
+    (await page.getByRole('link', { name: 'RSVP' }).getAttribute('href')) === 'https://example.org/rsvp',
+    'the RSVP link is wrong',
+  );
+
+  where = 'documents';
+  await page.goto(`${base}/documents`);
+  expect(where, await page.getByRole('heading', { name: 'Bylaws' }).isVisible(), 'documents are not grouped under Bylaws');
+  const listPdf = await page
+    .getByRole('link', { name: /Download PDF/ })
+    .first()
+    .getAttribute('href');
+  expect(where, listPdf === '/_emdash/api/media/file/sample-bylaws.pdf', `the list's PDF link is ${listPdf}`);
+  await page.getByRole('link', { name: SAMPLE.document.title, exact: true }).click();
+  await page.waitForURL(`**/documents/${SAMPLE.document.slug}`);
+  const pdfButton = page.getByRole('link', { name: /Download PDF/ });
+  expect(where, (await pdfButton.textContent())?.includes('120.6 KB') === true, 'the PDF button does not show the size');
+  expect(where, (await pdfButton.getAttribute('download')) !== null, 'the PDF link is not a download');
+
+  await ctx.close();
+} finally {
+  await browser.close();
+  await server.close();
+}
+
+for (const [label, count] of ignored) console.log(`ignored ${count}× (${name} quirk): ${label}`);
+if (problems.length) {
+  console.log(`PROBLEMS:\n${problems.join('\n')}`);
+  process.exit(1);
+}
+console.log('smoke: ok');

@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  // Same settings as the cure tracker's. Default lint rules; `npm run check` fails on warnings.
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": ["**/*.ts", "**/*.mjs", "**/*.json", "**/*.jsonc", "**/*.css", "!package-lock.json", "!emdash-env.d.ts"]
+  },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 140 },
+  "javascript": { "formatter": { "quoteStyle": "single" } },
+  "linter": { "enabled": true }
+}

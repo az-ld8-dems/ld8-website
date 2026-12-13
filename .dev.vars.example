@@ -1,12 +1,5 @@
 # Local secrets for the Cloudflare `workerd` runtime (astro dev / astro preview).
 # Copy to `.dev.vars` and fill in. Never committed (see .gitignore).
-#
-# These mirror the server-only keys in `.env.example`. Keep both in sync:
-#   - `.env`      → read by Vite/Astro at build time
-#   - `.dev.vars` → injected into the Worker runtime locally
-#
-# Production: set with `npx wrangler secret put <KEY>` or the CF dashboard.
+# Production: `npx wrangler secret put EMDASH_ENCRYPTION_KEY`.
 
-KEYSTATIC_GITHUB_CLIENT_ID=
-KEYSTATIC_GITHUB_CLIENT_SECRET=
-KEYSTATIC_SECRET=
+EMDASH_ENCRYPTION_KEY=
