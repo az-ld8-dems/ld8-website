@@ -1,5 +1,5 @@
-@import './reset.css';
-@import './tokens.css';
+@import "./reset.css";
+@import "./tokens.css";
 
 /* ==========================================================================
    Base element styles
@@ -99,7 +99,7 @@ hr {
 }
 
 .visually-hidden {
-  position: absolute !important;
+  position: absolute;
   width: 1px;
   height: 1px;
   padding: 0;
@@ -121,7 +121,11 @@ hr {
   border-radius: var(--radius);
   text-decoration: none;
   transform: translateY(-150%);
-  transition: transform 150ms ease;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skip-link {
+    transition: transform 150ms ease;
+  }
 }
 .skip-link:focus {
   transform: translateY(0);

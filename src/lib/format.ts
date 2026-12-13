@@ -14,9 +14,10 @@ const formatters = {
 
 export function formatDate(value: string | Date | null | undefined, style: keyof typeof formatters = 'date') {
   if (!value) return '';
-  const date = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
-    ? new Date(`${value}T12:00:00-07:00`) // a bare calendar date: noon in Arizona, so it never slips a day
-    : new Date(value);
+  const date =
+    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? new Date(`${value}T12:00:00-07:00`) // a bare calendar date: noon in Arizona, so it never slips a day
+      : new Date(value);
   return Number.isNaN(date.getTime()) ? String(value) : formatters[style].format(date);
 }
 

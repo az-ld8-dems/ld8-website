@@ -26,8 +26,7 @@ export const ui = {
     'footer.contactHeading': 'Contact',
     'footer.followHeading': 'Follow us',
     'footer.rights': 'All rights reserved.',
-    'footer.disclaimer':
-      'Paid for by the Arizona LD8 Democratic Committee. Not authorized by any candidate or candidate’s committee.',
+    'footer.disclaimer': 'Paid for by the Arizona LD8 Democratic Committee. Not authorized by any candidate or candidate’s committee.',
 
     'action.readMore': 'Read more',
     'action.viewAll': 'View all',
@@ -36,8 +35,7 @@ export const ui = {
     'action.backToEvents': 'Back to Events',
     'action.backToDocuments': 'Back to Documents',
 
-    'contact.intro':
-      'Send us a message and a committee volunteer will follow up with you.',
+    'contact.intro': 'Send us a message and a committee volunteer will follow up with you.',
     'contact.name': 'Your name',
     'contact.email': 'Email address',
     'contact.message': 'Message',

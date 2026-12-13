@@ -2,7 +2,8 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { defaultLocale } from '../../i18n/config';
 import { useTranslations } from '../../i18n/utils';
-import { fileUrl, listDocuments } from '../../lib/content';
+import { listDocuments } from '../../lib/content';
+import { fileUrl } from '../../lib/files';
 import { documentCategoryLabels, formatDate } from '../../lib/format';
 
 const t = useTranslations(defaultLocale);

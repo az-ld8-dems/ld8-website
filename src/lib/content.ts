@@ -1,5 +1,4 @@
-import { getEmDashCollection, getEmDashEntry } from 'emdash';
-import type { FileValue } from 'emdash';
+import { type EmDashCollections, getEmDashCollection, getEmDashEntry } from 'emdash';
 import { defaultLocale, type Locale } from '../i18n/config';
 
 /**
@@ -10,23 +9,21 @@ import { defaultLocale, type Locale } from '../i18n/config';
  * a broken database shows up as a 500 in the logs instead of a silent "no posts".
  */
 
-type Data = Record<string, any>;
-export interface Entry {
-  /** The entry's slug (what goes in its URL). */
-  id: string;
-  data: Data;
-}
+// Each collection's data type comes from emdash-env.d.ts, which EmDash generates
+// from the schema when the dev server starts (keep it committed and up to date).
+type Collection = keyof EmDashCollections;
+type Filter = Parameters<typeof getEmDashCollection>[1];
 
-async function list(collection: string, options: Parameters<typeof getEmDashCollection>[1] = {}) {
+async function list<C extends Collection>(collection: C, options: Filter = {}) {
   const { entries, error } = await getEmDashCollection(collection, options);
   if (error) throw error;
-  return entries as unknown as Entry[];
+  return entries;
 }
 
-async function one(collection: string, slug: string) {
+async function one<C extends Collection>(collection: C, slug: string) {
   const { entry, error } = await getEmDashEntry(collection, slug);
   if (error) throw error;
-  return (entry ?? null) as unknown as Entry | null;
+  return entry ?? null;
 }
 
 export function listPosts(locale: Locale = defaultLocale, limit?: number) {
@@ -41,10 +38,7 @@ export function getPost(slug: string) {
 export async function listUpcomingEvents(locale: Locale = defaultLocale, limit?: number) {
   const events = await list('events', { locale, orderBy: { starts_at: 'asc' } });
   const now = Date.now();
-  const upcoming = events.filter((e) => {
-    const end = e.data.ends_at ?? e.data.starts_at;
-    return end && new Date(end).getTime() >= now;
-  });
+  const upcoming = events.filter((e) => new Date(e.data.ends_at ?? e.data.starts_at).getTime() >= now);
   return limit ? upcoming.slice(0, limit) : upcoming;
 }
 
@@ -66,26 +60,4 @@ export function listOfficials(locale: Locale = defaultLocale) {
 
 export function getPage(slug: string) {
   return one('pages', slug);
-}
-
-/** Where a file field's upload is served from (R2 via EmDash's media route). */
-export function fileUrl(file: FileValue | null | undefined): string | null {
-  if (!file) return null;
-  if (file.url) return file.url;
-  if (file.src) return file.src;
-  const key = file.meta?.storageKey;
-  return typeof key === 'string' ? `/_emdash/api/media/file/${key}` : null;
-}
-
-/** "1.2 MB" for a byte count, or null when unknown. */
-export function fileSize(bytes: number | undefined): string | null {
-  if (!bytes) return null;
-  const units = ['bytes', 'KB', 'MB', 'GB'];
-  let n = bytes;
-  let i = 0;
-  while (n >= 1024 && i < units.length - 1) {
-    n /= 1024;
-    i++;
-  }
-  return `${i === 0 ? n : n.toFixed(1)} ${units[i]}`;
 }

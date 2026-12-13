@@ -16,7 +16,7 @@ const d = event.data;
 
 <BaseLayout title={d.title} description={`${formatDate(d.starts_at, 'dateTimeFull')}${d.location_name ? ` · ${d.location_name}` : ''}`} narrow>
   <article>
-    <p class="event__kind">{eventTypeLabels[d.event_type] ?? eventTypeLabels.other}</p>
+    <p class="event__kind">{eventTypeLabels[d.event_type ?? 'other']}</p>
     <h1>{d.title}</h1>
     <dl class="event__facts">
       <dt>{t('events.when')}</dt>

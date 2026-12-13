@@ -3,8 +3,8 @@
 // classes are exported only because the module expects them; they need no
 // bindings unless co-editing or sandboxed plugins are turned on.
 export {
-  EmDashWorker as default,
   EmDashRoom,
   EmDashRoomSite,
+  EmDashWorker as default,
   PluginBridge,
 } from '@emdash-cms/cloudflare/worker';

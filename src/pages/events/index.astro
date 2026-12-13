@@ -35,7 +35,7 @@ const calendarSrc = GOOGLE_CALENDAR_EMBED_URL
         <ul role="list" class="event-list">
           {events.map((e) => (
             <li class="event-list__item">
-              <p class="event-list__kind">{eventTypeLabels[e.data.event_type] ?? eventTypeLabels.other}</p>
+              <p class="event-list__kind">{eventTypeLabels[e.data.event_type ?? 'other']}</p>
               <h3 class="event-list__title">
                 <a href={`/events/${e.id}`}>{e.data.title}</a>
               </h3>

@@ -1,11 +1,12 @@
 // @ts-check
-import { defineConfig } from 'astro/config';
+
 import cloudflare from '@astrojs/cloudflare';
 import react from '@astrojs/react';
-import emdash from 'emdash/astro';
 import { d1, r2 } from '@emdash-cms/cloudflare';
+import { defineConfig } from 'astro/config';
+import emdash from 'emdash/astro';
 
-import { locales, defaultLocale } from './src/i18n/config.ts';
+import { defaultLocale, locales } from './src/i18n/config.ts';
 
 // The deployed address. The board demo runs on azld8cures.com; switch this to
 // https://azld8dems.org at cutover. It sets canonical URLs and the origin the
