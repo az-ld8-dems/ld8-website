@@ -33,5 +33,5 @@ Our legislative district is a diverse and dynamic area, home to one of the natio
 
 PC training resources can be found below. Additional resources may be available in our Slack workspace; [contact us](/contact) to join.
 
-- [Canvassing with the Pros (presentation, Goldberg)](https://azld8dems.org/wp-content/uploads/2024/07/LD8_Canvassing-Pro-Training-Goldberg.pptx)
-- [MiniVAN Basics for Canvassers (presentation)](https://azld8dems.org/wp-content/uploads/2024/07/MiniVan-Basics-for-Canvassers.pptx)
+- [MiniVAN Basics for Canvassers](/documents/minivan-basics-for-canvassers): a step-by-step guide to canvassing with the MiniVAN app
+- More guides for PCs are in [Documents](/documents), under PC resources.
