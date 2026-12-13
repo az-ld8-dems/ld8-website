@@ -10,4 +10,19 @@ const t = useTranslations(defaultLocale);
   slug="voting-info"
   fallbackTitle={t('nav.votingInfo')}
   fallbackDescription="How to register, check your registration, request an early ballot, and find your polling place in Arizona Legislative District 8."
-/>
+>
+  {/* In the page, not the editable body, so it stays whatever the body says. */}
+  <section slot="before" class="card finder-callout" aria-labelledby="finder-callout-title">
+    <h2 id="finder-callout-title">{t('voting.finderTitle')}</h2>
+    <p>{t('voting.finderText')}</p>
+    <p>
+      <a class="button" href="/find-your-precinct">{t('finder.title')}</a>
+    </p>
+  </section>
+</CmsPage>
+
+<style>
+  .finder-callout {
+    margin-block: var(--space-md) var(--space-lg);
+  }
+</style>

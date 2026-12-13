@@ -34,7 +34,7 @@ There are many ways to make a difference in your community, including serving on
 
 ## Find your Precinct Committee Person
 
-A Precinct Committee Person (PC) is your most grassroots level elected or appointed representative for the Democratic party. They are right in your neighborhood and love helping keep voters informed! If you don't know your precinct, [find it here](https://recorder.maricopa.gov/beballotready/).
+A Precinct Committee Person (PC) is your most grassroots level elected or appointed representative for the Democratic party. They are right in your neighborhood and love helping keep voters informed! If you don't know your precinct, [find it here](/find-your-precinct).
 
 A listing of all PCs belonging to a recognized political party in Maricopa County can be found on the [Maricopa County Elections website](https://elections.maricopa.gov/candidates/Precinct-Committeemen.html#CurrentPCs). To get the contact information for your local PC, [contact us](/contact) and include your precinct.
 

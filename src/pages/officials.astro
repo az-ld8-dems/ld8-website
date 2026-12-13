@@ -11,14 +11,14 @@ const officials = await listOfficials();
 
 <BaseLayout title={t('officials.title')} description="The Democrats who represent Legislative District 8, from the Arizona Legislature to Congress." narrow>
   <h1>{t('officials.title')}</h1>
-  <p>{t('officials.intro')} <a href="https://ballotpedia.org/Who_represents_me">{t('officials.findYours')}</a></p>
+  <p>{t('officials.intro')} <a href="/find-your-precinct">{t('officials.findYours')}</a></p>
 
   {officials.length === 0 && <p>{t('officials.empty')}</p>}
 
   <ul role="list" class="officials">
     {
       officials.map((o) => (
-        <li class="official">
+        <li class="official" id={o.id}>
           {/* The name is right beside it, so the photo is decorative here (its alt text stays in the media library). */}
           {o.data.photo && <Image class="official__photo" image={o.data.photo} alt="" width={160} height={160} />}
           <div class="official__text">
@@ -55,6 +55,8 @@ const officials = await listOfficials();
     padding: 0;
   }
   .official {
+    /* The precinct finder links to each official (/officials#slug); this keeps the name clear of the sticky header. */
+    scroll-margin-top: calc(80px + var(--space-md));
     display: flex;
     gap: var(--space-md);
     align-items: flex-start;
