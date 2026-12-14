@@ -31,8 +31,7 @@ WordPress/Elementor site. The board demo runs at <https://azld8cures.com>.
 
 ```bash
 npm install
-npx emdash secrets generate --write .env   # EMDASH_ENCRYPTION_KEY
-cp .env .dev.vars                          # same key, for the local Worker runtime
+npx emdash secrets generate --write .env   # EMDASH_ENCRYPTION_KEY, read by the local Worker runtime too
 npm run dev
 ```
 
@@ -41,18 +40,23 @@ npm run dev
   the setup wizard (site title, your name and email, then a passkey).
 
 `astro dev` runs on Cloudflare's `workerd` runtime with a local D1 database and
-R2 bucket under `.wrangler/state/`. On the first request EmDash creates its
+R2 bucket under `.cloudflare/state/`. On the first request EmDash creates its
 tables and applies [`.emdash/seed.json`](.emdash/seed.json) (the content
-types). To start over, stop the dev server and delete `.wrangler/state/`.
+types). To start over, stop the dev server and delete `.cloudflare/state/`.
+(Before the move to `cf`, local data was in `.wrangler/state/`, and secrets
+were copied to `.dev.vars`. Neither is read any more: delete both. A `.dev.vars`
+would replace `.env` and the environment entirely, so the smoke test refuses to
+run with one.) Local secrets go in `.env` ([`.env.example`](.env.example)).
 
 ## Scripts
 
 | Command           | What it does                                  |
 | ----------------- | --------------------------------------------- |
 | `npm run dev`     | Dev server (`workerd` via Vite plugin)        |
-| `npm run build`   | Production build to `dist/`                   |
+| `npm run build`   | Production build to `.cloudflare/output/`     |
+| `npm run build:test` | The build the smoke test and Lighthouse run: production, plus the two addresses they point at made-up services (`cloudflare.config.ts`) |
 | `npm run preview` | Build, then serve on the real Workers runtime |
-| `npm run deploy`  | Build, then `wrangler deploy`                 |
+| `npm run deploy`  | Build, then `cf deploy --prebuilt`            |
 | `npm run typecheck` | `astro check` for the site, `tsc` for `tools/` |
 | `npm test`        | Unit tests: date formatting, PDF links, the calendar feed (recurring, moved and cancelled events), the precinct lookup and its data, the address lookup, the EmDash seed, the content files, Lighthouse budget rules |
 | `npm run check`   | Biome lint + format (warnings fail); `npm run fix` applies safe fixes |
@@ -60,11 +64,11 @@ types). To start over, stop the dev server and delete `.wrangler/state/`.
 | `npm run lighthouse` | Lighthouse budgets on every kind of page, phone and desktop |
 | `npm run content:load -- --url …` | Loads [`content/`](content/) into an EmDash site ([below](#loading-the-starting-content)) |
 
-`smoke` and `lighthouse` run the production build: `npm run build` first, and
-`npx playwright install chromium` once. They start the built Worker locally
-with a database of their own, filled with made-up content
-([`tools/lib/sample-content.ts`](tools/lib/sample-content.ts)), so they never
-touch `.wrangler/state/` or Cloudflare.
+`smoke` and `lighthouse` run the test build: `npm run build:test` first, and
+`npx playwright install chromium` once. They start it with `astro preview` on
+the local Workers runtime, with a database of their own, filled with made-up
+content ([`tools/lib/sample-content.ts`](tools/lib/sample-content.ts)), so
+they never touch `.cloudflare/state/` or Cloudflare.
 
 ---
 
@@ -221,8 +225,13 @@ every check above, with the smoke test in Chromium, Firefox and WebKit
 (`.github/workflows/ci.yml`).
 Agents can't push under `.github/workflows/`, so workflow changes are drafted in
 `ci-proposed/` and moved into place by a maintainer. Worker config is
-[`wrangler.jsonc`](wrangler.jsonc): the custom domain, D1 (`DB`), R2
-(`MEDIA`) and a cron trigger for scheduled publishing.
+[`cloudflare.config.ts`](cloudflare.config.ts), for Cloudflare's `cf` CLI and
+Astro's Cloudflare adapter: the custom domain, D1 (`DB`), R2 (`MEDIA`), KV
+(`SESSION`), the encryption key secret and a cron trigger for scheduled
+publishing. `cf` replaced Wrangler for building and deploying; Wrangler is
+still installed, because `cf` uses it, and for the two commands below that
+`cf` has no tested equivalent for here (a token for `emdash migrate`, and the
+street-map upload).
 
 ### One-time setup (from your own terminal)
 
@@ -236,10 +245,10 @@ Agents can't push under `.github/workflows/`, so workflow changes are drafted in
 3. **First deploy, then set up the admin straight away.**
 
    ```bash
-   npx wrangler login
+   npx cf auth login
    npm run deploy
    npx emdash secrets generate        # copy the key it prints
-   npx wrangler secret put EMDASH_ENCRYPTION_KEY
+   npx cf workers secrets update EMDASH_ENCRYPTION_KEY --worker azld8dems
    ```
 
    The first deploy creates the D1 database and R2 bucket. **Then open
@@ -260,19 +269,18 @@ own terminal, in a checkout of `main`:
 npm ci && npm run build          # writes .emdash/migrations.json, the list to apply
 npx wrangler login
 TOKEN="$(npx wrangler auth token 2>/dev/null | tail -n 1)"   # last line only: the first is wrangler's banner
-CLOUDFLARE_ACCOUNT_ID=<account id> CLOUDFLARE_API_TOKEN="$TOKEN" npx emdash migrate --status --wrangler-config wrangler.jsonc
-CLOUDFLARE_ACCOUNT_ID=<account id> CLOUDFLARE_API_TOKEN="$TOKEN" npx emdash migrate --wrangler-config wrangler.jsonc
+CLOUDFLARE_ACCOUNT_ID=<account id> CLOUDFLARE_API_TOKEN="$TOKEN" npx emdash migrate --status --d1 2de31362-c631-41b6-8f59-ce5e63e0eb80
+CLOUDFLARE_ACCOUNT_ID=<account id> CLOUDFLARE_API_TOKEN="$TOKEN" npx emdash migrate --d1 2de31362-c631-41b6-8f59-ce5e63e0eb80
 unset TOKEN
 ```
 
-`npx wrangler whoami` shows the account ID. If `--status` reports a lock held
+`npx cf auth whoami` shows the account ID. If `--status` reports a lock held
 by a failed attempt, add `--take-over-lock=<the id it shows>` to the second
-command. `emdash migrate` finds the database through `database_id` in
-`wrangler.jsonc`.
+command. The database ID is the one in `cloudflare.config.ts`.
 
 ### Moving from the demo domain to azld8dems.org
 
-Change the `routes` pattern in `wrangler.jsonc` and `SITE_URL` in
+Change `domains` in `cloudflare.config.ts` and `SITE_URL` in
 `astro.config.mjs`, after azld8dems.org's DNS is on Cloudflare. Passkeys made on
 azld8cures.com won't work on azld8dems.org: each editor adds a new passkey after
 the move (or the site is set up fresh there).
