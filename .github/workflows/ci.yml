@@ -60,7 +60,10 @@ jobs:
           sudo sed -i 's|azure\.archive\.ubuntu\.com|archive.ubuntu.com|g' /etc/apt/sources.list /etc/apt/sources.list.d/* /etc/apt/apt-mirrors.txt || true
           grep -rhE '^(URIs|deb)|archive\.ubuntu|azure' /etc/apt/sources.list /etc/apt/sources.list.d /etc/apt/apt-mirrors.txt 2>/dev/null || true
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npm run build
+      # The test build: production, plus the two addresses that point the site at made-up services (cloudflare.config.ts).
+      - run: npm run build:test
+        env:
+          CF_SEND_TELEMETRY: 'false'
       - run: npm run smoke
         env:
           SMOKE_BROWSER: ${{ matrix.browser }}

@@ -1,5 +1,0 @@
-# Local secrets for the Cloudflare `workerd` runtime (astro dev / astro preview).
-# Copy to `.dev.vars` and fill in. Never committed (see .gitignore).
-# Production: `npx wrangler secret put EMDASH_ENCRYPTION_KEY`.
-
-EMDASH_ENCRYPTION_KEY=

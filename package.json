@@ -12,7 +12,7 @@
     "start": "node tools/map-assets.ts && astro dev",
     "build": "node tools/map-assets.ts && astro build",
     "preview": "npm run build && astro preview",
-    "deploy": "npm run build && wrangler deploy",
+    "deploy": "npm run build && cf deploy --prebuilt",
     "typecheck": "astro check && tsc -p tools",
     "test": "node tools/test-format.ts && node tools/test-files.ts && node tools/test-calendar.ts && node tools/test-precincts.ts && node tools/test-geocode.ts && node tools/test-tiles.ts && node tools/test-representatives.ts && node tools/test-map-updates.ts && node tools/test-fonts.ts && node tools/test-seed.ts && node tools/test-load-content.ts && node tools/test-lighthouse-budgets.ts",
     "content:load": "node tools/load-content.ts",
@@ -22,10 +22,11 @@
     "lint": "biome lint",
     "format": "biome check --write --linter-enabled=false",
     "fix": "biome check --write",
-    "astro": "astro"
+    "astro": "astro",
+    "build:test": "node tools/map-assets.ts && astro build --mode test"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "^14.3.0",
+    "@astrojs/cloudflare": "^15.0.0",
     "@astrojs/react": "^7.1.9",
     "@emdash-cms/cloudflare": "^1.7.1",
     "astro": "^7.3.1",
@@ -39,15 +40,17 @@
     "@astrojs/check": "^0.9.10",
     "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.11",
+    "@cloudflare/vite-plugin": "^2.0.0",
     "@protomaps/basemaps": "5.7.2",
     "@types/node": "^24.3.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "cf": "^1.1.0",
     "lighthouse": "13.8.0",
     "maplibre-gl": "6.17.0",
     "playwright": "1.66.0",
     "pmtiles": "4.5.0",
     "typescript": "^5.9.3",
-    "wrangler": "^4.129.0"
+    "wrangler": "^4.173.1"
   }
 }
