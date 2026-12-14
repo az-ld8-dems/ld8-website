@@ -151,7 +151,7 @@ pmtiles extract https://build.protomaps.com/YYYYMMDD.pmtiles ld8.pmtiles --bbox=
 2. Upload it:
 
 ```bash
-npx wrangler r2 object put azld8dems-media/tiles/ld8.pmtiles --file ld8.pmtiles --content-type application/octet-stream --remote
+npx cf r2 objects put tiles/ld8.pmtiles --bucket-name azld8dems-media --file ld8.pmtiles --content-type application/octet-stream
 ```
 
 3. Reload `/find-your-precinct`: the street map shows. Write the build date, the box and the file's size in
@@ -229,9 +229,8 @@ Agents can't push under `.github/workflows/`, so workflow changes are drafted in
 Astro's Cloudflare adapter: the custom domain, D1 (`DB`), R2 (`MEDIA`), KV
 (`SESSION`), the encryption key secret and a cron trigger for scheduled
 publishing. `cf` replaced Wrangler for building and deploying; Wrangler is
-still installed, because `cf` uses it, and for the two commands below that
-`cf` has no tested equivalent for here (a token for `emdash migrate`, and the
-street-map upload).
+still installed, because `cf` uses it, and for the one command `cf` has no
+equivalent for: printing a token for `emdash migrate` (below).
 
 ### One-time setup (from your own terminal)
 

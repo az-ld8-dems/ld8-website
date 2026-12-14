@@ -1,0 +1,81 @@
+name: street map
+# Twice a year, cuts LD8's street map from the newest Protomaps build (OpenStreetMap data), checks it, and uploads it to the media
+# bucket as tiles/ld8.pmtiles, which the precinct map reads (README, "The street map"). If any step fails, the file in the bucket
+# stays as it was. Also runs by hand: Actions > street map > Run workflow.
+#
+# Uses the `production` environment's Cloudflare secrets, like deploy.yml. The API token needs "Workers R2 Storage: Edit" on the
+# account, besides what deploying needs.
+on:
+  schedule:
+    - cron: '23 15 10 1,7 *' # January 10 and July 10, 8:23 in Arizona
+  workflow_dispatch:
+concurrency:
+  group: street-map
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Only main uploads
+        run: '[ "$GITHUB_REF" = "refs/heads/main" ] || { echo "::error::$GITHUB_REF is not main"; exit 1; }'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Install the pmtiles tool
+        # A pinned release, checked against the SHA-256 GitHub records for it.
+        env:
+          VERSION: 1.31.2
+          SHA256: 3ed7dbf4ec2e6dfe5e25b6f70d1ffc932729f93c86db353bf514dd71010a312f
+        run: |
+          file="go-pmtiles_${VERSION}_Linux_x86_64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$file" "https://github.com/protomaps/go-pmtiles/releases/download/v${VERSION}/$file"
+          echo "$SHA256  $RUNNER_TEMP/$file" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP/bin" pmtiles
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Find the newest Protomaps build
+        id: build
+        # Daily builds, kept for about a week.
+        run: |
+          for days in 0 1 2 3 4 5 6 7; do
+            day=$(date -u -d "-$days day" +%Y%m%d)
+            if curl -fsI "https://build.protomaps.com/$day.pmtiles" > /dev/null; then
+              echo "day=$day" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "::error::no Protomaps build in the last week"
+          exit 1
+      - name: Cut LD8's box
+        id: cut
+        run: |
+          box=$(node tools/street-map.ts box)
+          echo "box=$box" >> "$GITHUB_OUTPUT"
+          pmtiles extract "https://build.protomaps.com/${{ steps.build.outputs.day }}.pmtiles" "$RUNNER_TEMP/ld8.pmtiles" --bbox="$box" --maxzoom=14
+      - name: Check the cut
+        run: node tools/street-map.ts check "$RUNNER_TEMP/ld8.pmtiles"
+      - name: Upload it
+        # cf, Cloudflare's CLI (a dev dependency): one request, up to 300 MB; the check above keeps the cut under that.
+        run: >
+          npx --no-install cf r2 objects put tiles/ld8.pmtiles --bucket-name azld8dems-media --file "$RUNNER_TEMP/ld8.pmtiles"
+          --content-type application/octet-stream
+        env:
+          CF_SEND_TELEMETRY: 'false'
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Record what was uploaded
+        run: |
+          {
+            echo '## Street map uploaded'
+            echo "- Protomaps build: ${{ steps.build.outputs.day }}"
+            echo "- Box: ${{ steps.cut.outputs.box }}, zoom 0-14"
+            echo "- Size: $(stat -c %s "$RUNNER_TEMP/ld8.pmtiles") bytes"
+            echo '- Browsers may keep the old file for up to a day.'
+          } >> "$GITHUB_STEP_SUMMARY"
