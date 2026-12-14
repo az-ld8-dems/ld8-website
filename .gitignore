@@ -31,3 +31,7 @@ npm-debug.log*
 
 # Downloaded PDFs for `npm run content:load`
 .cache/
+
+# cf (Cloudflare's CLI): build output, local state and generated types; local secrets
+.cloudflare/
+.dev.vars*

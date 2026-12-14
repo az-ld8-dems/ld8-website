@@ -41,7 +41,9 @@ export default defineConfig({
   // when a tag wraps to a new line. Keep HTML-aware compression.
   compressHTML: true,
 
-  adapter: cloudflare(),
+  // The local runtime keeps its data in .cloudflare/state/; the test server gives each run a folder of its own
+  // (tools/lib/test-server.ts).
+  adapter: cloudflare(process.env.LD8_TEST_STATE ? { persistState: { path: process.env.LD8_TEST_STATE } } : {}),
 
   // `react()` is required: the EmDash admin is a React app.
   integrations: [
