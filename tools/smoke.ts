@@ -82,8 +82,9 @@ function watch(page: Page, where: () => string, allowed: number[] = []): void {
   page.on('pageerror', (e) => problem(where(), `page error: ${e.message}`));
   page.on('requestfailed', (r) => {
     const error = r.failure()?.errorText ?? '';
-    // The precinct map loads its files after the page, so leaving the page early cancels them: not a failure.
-    if (/\/(lib|tiles)\//.test(new URL(r.url()).pathname) && /aborted|cancel/i.test(error)) return;
+    // The precinct map loads its files after the page, and the browser fetches a font only when text first uses it, sometimes after
+    // the load event: leaving the page early cancels them (WebKit), and that is not a failure. A missing file still fails, with a 404.
+    if (/^\/(lib|tiles|fonts)\//.test(new URL(r.url()).pathname) && /aborted|cancel/i.test(error)) return;
     problem(where(), `request failed: ${r.url()} ${error}`);
   });
   page.on('response', (r) => {
@@ -283,8 +284,14 @@ try {
   found = await find(GEOCODER.twoPlaces);
   expect(where, found.heading === 'Which of these is your address?', `the heading is "${found.heading}"`);
   await check(page, where);
-  await Promise.all([page.waitForURL('**/find-your-precinct'), page.getByRole('button', { name: GEOCODER.twoPlacesLd8 }).click()]);
+  // Wait for the POST's answer, not the URL: the pick posts to the page already open, so in WebKit the URL matches before the answer
+  // arrives, and the next lookup cancels it.
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === 'POST'),
+    page.getByRole('button', { name: GEOCODER.twoPlacesLd8 }).click(),
+  ]);
   await page.waitForLoadState();
+  await page.locator('#result-title').waitFor();
   const picked = (await page.locator('#result-title').textContent())?.trim();
   expect(where, picked === `Your precinct: ${GEOCODER.precinctName}`, `after picking, the heading is "${picked}"`);
   expect(where, !page.url().includes('SAMPLE') && !page.url().includes('?'), `the picked address reached the URL: ${page.url()}`);
