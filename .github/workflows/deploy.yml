@@ -29,9 +29,14 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # `npm run build`, not `cf build`: it copies the precinct map's files into public/ first (tools/map-assets.ts).
       - run: npm run build
-      - name: Deploy
-        run: npx --no-install wrangler deploy # wrangler is a pinned dev dependency
         env:
+          CF_SEND_TELEMETRY: 'false'
+      - name: Deploy
+        # cf, Cloudflare's CLI, is a dev dependency; it reads cloudflare.config.ts and deploys the build in .cloudflare/output/.
+        run: npx --no-install cf deploy --prebuilt
+        env:
+          CF_SEND_TELEMETRY: 'false'
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
