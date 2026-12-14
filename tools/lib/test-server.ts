@@ -1,5 +1,6 @@
-// Runs the production build (dist/, from `npm run build`) on the local Workers runtime with a database of its own, filled with the
-// site's seed and made-up content (sample-content.ts), for the smoke test and Lighthouse. Nothing touches .wrangler/ or Cloudflare.
+// Runs the site's test build (.cloudflare/output/, from `npm run build:test`: the production build, plus the two addresses below) with
+// `astro preview` on the local Workers runtime, with a database of its own (LD8_TEST_STATE, a temporary folder) filled with the site's
+// seed and made-up content (sample-content.ts), for the smoke test and Lighthouse. Nothing touches .cloudflare/state/ or Cloudflare.
 //
 // Events come from a made-up calendar feed (sample-calendar.ts), and addresses from a made-up geocoder (sample-geocoder.ts), both served
 // on a local port: CALENDAR_FEED_URL and GEOCODER_URL point the site at them.
@@ -8,7 +9,7 @@
 // `emdash seed` CLI (which writes the SQLite file the local D1 keeps), and started again.
 
 import { type ChildProcess, execFile, spawn } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer as createHttpServer } from 'node:http';
 import { createServer } from 'node:net';
@@ -21,7 +22,7 @@ import { sampleGeocoder } from './sample-geocoder.ts';
 
 const root = new URL('../../', import.meta.url).pathname;
 const bin = (name: string) => join(root, 'node_modules', '.bin', name);
-const config = join(root, 'dist', 'server', 'wrangler.json');
+const output = join(root, '.cloudflare', 'output', 'v1', 'config.json');
 
 export interface TestServer {
   base: string;
@@ -29,20 +30,21 @@ export interface TestServer {
 }
 
 export async function startTestServer(): Promise<TestServer> {
-  if (!existsSync(config)) throw new Error('no build in dist/: run `npm run build` first');
+  // A production build doesn't declare the two addresses (cloudflare.config.ts), so the site would call the real services.
+  const mode = existsSync(output) ? JSON.parse(readFileSync(output, 'utf8')).buildContext?.mode : undefined;
+  if (mode !== 'test') throw new Error(`no test build in .cloudflare/output/ (found ${mode ?? 'none'}): run \`npm run build:test\` first`);
   const state = await mkdtemp(join(tmpdir(), 'ld8-test-'));
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
   const feed = await serveFixtures();
-  const envFile = join(state, 'test.env');
-  await writeFile(envFile, `CALENDAR_FEED_URL=${feed.url}/calendar.ics\nGEOCODER_URL=${feed.url}/geocoder\n`);
+  const vars = { CALENDAR_FEED_URL: `${feed.url}/calendar.ics`, GEOCODER_URL: `${feed.url}/geocoder` };
 
-  let worker = startWorker(state, port, envFile);
+  let worker = startWorker(state, port, vars);
   try {
     await waitFor(`${base}/`, worker);
     await stop(worker);
     await seed(state);
-    worker = startWorker(state, port, envFile);
+    worker = startWorker(state, port, vars);
     await waitFor(`${base}/`, worker);
   } catch (error) {
     await stop(worker);
@@ -62,29 +64,22 @@ export async function startTestServer(): Promise<TestServer> {
 
 interface Worker {
   child: ChildProcess;
-  // The last few KB of wrangler's output, for the error when the server never answers.
+  // The last few KB of the server's output, for the error when it never answers.
   log(): string;
 }
 
-function startWorker(state: string, port: number, envFile: string): Worker {
-  const child = spawn(
-    bin('wrangler'),
-    [
-      'dev',
-      '--config',
-      config,
-      '--persist-to',
-      state,
-      '--ip',
-      '127.0.0.1',
-      '--port',
-      String(port),
-      '--show-interactive-dev-session=false',
-      '--env-file',
-      envFile,
-    ],
-    { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } },
-  );
+// The site's secrets come from the environment here (cloudflare.config.ts declares the two addresses in test mode). A `.dev.vars` file
+// in the project would replace the environment entirely, so the server refuses to start with one.
+function startWorker(state: string, port: number, vars: Record<string, string>): Worker {
+  if (existsSync(join(root, '.dev.vars'))) throw new Error('.dev.vars would hide the test addresses from the site: move it aside');
+  // `--ignore-lock`: a one-off server in the foreground. Without it, Astro runs preview as a background service when it detects an
+  // AI agent, which the test could not stop. In a process group of its own, so stopping it stops the workerd it starts too.
+  const child = spawn(bin('astro'), ['preview', '--host', '127.0.0.1', '--port', String(port), '--ignore-lock'], {
+    cwd: root,
+    detached: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, ...vars, LD8_TEST_STATE: state, CF_SEND_TELEMETRY: 'false', WRANGLER_SEND_METRICS: 'false' },
+  });
   let log = '';
   const keep = (chunk: Buffer) => {
     log = (log + chunk.toString()).slice(-4000);
@@ -94,13 +89,25 @@ function startWorker(state: string, port: number, envFile: string): Worker {
   return { child, log: () => log };
 }
 
+// Stops the server's whole process group (see startWorker), and waits until none of it is left.
 async function stop({ child }: Worker): Promise<void> {
-  if (child.exitCode !== null || child.signalCode !== null) return;
-  const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
-  child.kill('SIGTERM');
-  const timer = setTimeout(() => child.kill('SIGKILL'), 10_000);
-  await exited;
-  clearTimeout(timer);
+  const group = child.pid;
+  if (group === undefined) return;
+  // Signal 0 only checks whether any process is left.
+  const signal = (name: NodeJS.Signals | 0): boolean => {
+    try {
+      process.kill(-group, name);
+      return true;
+    } catch {
+      return false; // No process is left in the group.
+    }
+  };
+  if (!signal('SIGTERM')) return;
+  for (let waited = 0; waited < 10_000; waited += 200) {
+    await new Promise((r) => setTimeout(r, 200));
+    if (!signal(0)) return;
+  }
+  signal('SIGKILL');
 }
 
 async function waitFor(url: string, worker: Worker): Promise<void> {
@@ -118,7 +125,7 @@ async function waitFor(url: string, worker: Worker): Promise<void> {
     }
     await new Promise((r) => setTimeout(r, 500));
   }
-  throw new Error(`the test server did not answer ${url} within 90 s (${last}). wrangler said:\n${worker.log()}`);
+  throw new Error(`the test server did not answer ${url} within 90 s (${last}). the server said:\n${worker.log()}`);
 }
 
 // The local D1 database is one SQLite file under the state folder.

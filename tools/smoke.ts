@@ -120,7 +120,7 @@ try {
       where = `${path} (${label})`;
       const res = await page.goto(`${base}${path}`);
       expect(where, res?.status() === status, `status ${res?.status()}, expected ${status}`);
-      // Public pages are plain HTML: no script at all. React and the other bundles in dist/ are for the EmDash admin only. The one
+      // Public pages are plain HTML: no script at all. React and the other bundles in the build are for the EmDash admin only. The one
       // exception is the precinct finder's map, one module. Counted before axe, which adds its own.
       const scripts = await page.locator('script').count();
       const allowed = path === '/find-your-precinct' ? 1 : 0;
