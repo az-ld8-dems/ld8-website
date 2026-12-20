@@ -183,7 +183,11 @@ The lookup ([`src/lib/precincts.ts`](src/lib/precincts.ts)) finds the precinct a
 [`src/data/pc-seats.json`](src/data/pc-seats.json) holds each LD8 precinct's Democratic precinct committeeman seats: the
 quota (A.R.S. 16-821: one, plus one per 125 registered Democrats or major fraction of 125) and how many are filled, from the
 County's PC13B report on its [running for office page](https://elections.maricopa.gov/candidates/running-for-office.html#PC).
-Nothing on the site shows it yet: the board is deciding what PC information to show.
+The board chose (December 2026) to show the count and the quota, never names. The finder's answer
+([`PrecinctResult.astro`](src/components/PrecinctResult.astro), and the map's script for a precinct picked in the browser) shows
+both, with "Contact your precinct's PCs" (to `/contact?precinct=…`, which starts the message with the precinct) and "Become a
+PC". A precinct with no PC instead gets a box in the accent color asking the visitor to become its first. Land no one lives on
+shows no PC numbers.
 
 elections.maricopa.gov answers scripts with a Cloudflare bot check ("Just a moment..."), so a GitHub Action can't fetch the
 report. A person downloads it in a browser (it's named by date, e.g. `2026-10-01.xlsx`), then, on a branch:

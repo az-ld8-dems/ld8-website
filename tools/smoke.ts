@@ -4,8 +4,11 @@
 // nothing overflows sideways, exactly one h1, no <script> at all, and axe finds no violations.
 // Usage: [SMOKE_BROWSER=chromium|firefox|webkit] node tools/smoke.ts     (after `npm run build`)
 // Dev-only: needs `npx playwright install <browser>` once.
+import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { type Browser, type BrowserContext, chromium, firefox, type Page, webkit } from 'playwright';
+import type { PcSeatData } from '../src/lib/pc-seats.ts';
+import type { PrecinctData } from '../src/lib/precincts.ts';
 import { chromiumQuirks } from './lib/chromium-quirks.ts';
 import { firefoxQuirks } from './lib/firefox-quirks.ts';
 import { CALENDAR } from './lib/sample-calendar.ts';
@@ -31,6 +34,16 @@ const expect = (where: string, ok: boolean, what: string) => {
 // Known browser-specific console messages that were ignored, by label (tools/lib/*-quirks.ts); listed at the end.
 const quirks = { chromium: chromiumQuirks, firefox: firefoxQuirks, webkit: webkitQuirks }[name as keyof typeof launchers];
 const ignored = new Map<string, number>();
+
+// Two precincts from the committed PC data, one with PCs and one with none (its call to become one stands out), whichever they are
+// this month. Either may be missing once every precinct has PCs, or none has.
+const readJson = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
+const pcSeats: PcSeatData = readJson('../src/data/pc-seats.json');
+const lived = (readJson('../src/data/precincts.json') as PrecinctData).precincts.filter((p) => p.voters);
+const pcSome = lived.find((p) => (pcSeats.precincts[p.id]?.filled ?? 0) > 0);
+const pcNone = lived.find((p) => pcSeats.precincts[p.id]?.filled === 0);
+const PC_NONE = 'This precinct has no Democratic PC yet';
+const CONTACT_PC = 'Contact your precinct’s PCs';
 
 // Every public page, and the text that proves it rendered its content. `status` is for the pages that answer 404 on purpose.
 const pages: { path: string; shows: string; status?: number }[] = [
@@ -263,7 +276,9 @@ try {
   let found = await find(GEOCODER.inLd8);
   expect(where, found.heading === `Your precinct: ${GEOCODER.precinctName}`, `the heading is "${found.heading}"`);
   expect(where, found.text.includes(GEOCODER.matched), 'the matched address is not shown');
-  expect(where, await page.getByRole('link', { name: 'Become a PC' }).isVisible(), 'no Become a PC link');
+  // "Become a PC", or "Become this precinct's PC" in the standout box when the precinct has none.
+  const become = await page.locator('a:visible', { hasText: /^Become (a PC|this precinct’s PC)$/ }).count();
+  expect(where, become === 1, `${become} Become a PC links`);
   // The sample precinct is in CD1 (sample-content.ts): its representative is listed, CD4's is not, and everyone for all of LD8 is.
   const reps = await page.locator('.finder-officials li:visible a').allTextContents();
   expect(where, reps.join() === `${SAMPLE.official.title},Sam Sample`, `the representatives are ${reps.join(', ')}`);
@@ -363,6 +378,33 @@ try {
     districts.shown.every((cd) => cd === districts.cd) && districts.hidden.every((cd) => cd !== districts.cd) && districts.all === 1,
     `CD${districts.cd}: representatives shown for ${districts.shown.join(', ')}, hidden for ${districts.hidden.join(', ')}, ${districts.all} for all of LD8`,
   );
+  // Its PCs: the count and the quota from the data; a contact link when it has some, the standout call to become one when it has none.
+  for (const p of [pcSome, pcNone]) {
+    if (!p) continue;
+    const seats = pcSeats.precincts[p.id];
+    where = `finder map: PCs in ${p.name}`;
+    await mapPage.getByLabel('Precinct', { exact: true }).selectOption(p.id);
+    await mapPage.getByRole('button', { name: 'Show precinct' }).click();
+    await mapPage.locator('#result-title', { hasText: `Precinct: ${p.name}` }).waitFor();
+    const shown = await mapPage.locator('#finder-result').evaluate((r) => ({
+      filled: r.querySelector('[data-field="pc-filled"]')?.textContent?.trim(),
+      quota: r.querySelector('[data-field="pc-quota"]')?.textContent?.trim(),
+    }));
+    expect(
+      where,
+      shown.filled === String(seats?.filled) && shown.quota === String(seats?.quota),
+      `shows ${shown.filled} PCs of ${shown.quota}, expected ${seats?.filled} of ${seats?.quota}`,
+    );
+    const none = seats?.filled === 0;
+    expect(where, (await mapPage.getByRole('heading', { name: PC_NONE }).isVisible()) === none, `the no-PC call shows: ${!none}`);
+    const contact = mapPage.getByRole('link', { name: CONTACT_PC });
+    expect(where, (await contact.isVisible()) === !none, `the contact link shows: ${none}`);
+    if (!none) {
+      const href = await contact.getAttribute('href');
+      expect(where, href === `/contact?precinct=${p.id}`, `the contact link goes to ${href}`);
+    }
+    await check(mapPage, where);
+  }
   where = 'finder map: my location';
   sent.length = 0;
   await mapPage.getByRole('button', { name: 'Use my location' }).click();
@@ -391,6 +433,21 @@ try {
   await Promise.all([plain.waitForURL('**/find-your-precinct?precinct=*'), plain.getByRole('button', { name: 'Show precinct' }).click()]);
   const plainHeading = (await plain.locator('#result-title').textContent())?.trim() ?? '';
   expect(where, plainHeading.startsWith('Precinct: '), `the heading is "${plainHeading}"`);
+  // The PCs, from the server: the standout call for a precinct with none, the contact link (and its pre-filled message) for one with.
+  if (pcNone) {
+    where = `finder: no JavaScript, PCs in ${pcNone.name}`;
+    await plain.goto(`${base}/find-your-precinct?precinct=${pcNone.id}`);
+    expect(where, await plain.getByRole('heading', { name: PC_NONE }).isVisible(), 'no standout call to become a PC');
+    expect(where, !(await plain.getByRole('link', { name: CONTACT_PC }).isVisible()), 'a contact link with no PCs to contact');
+  }
+  if (pcSome) {
+    where = `finder: no JavaScript, PCs in ${pcSome.name}`;
+    await plain.goto(`${base}/find-your-precinct?precinct=${pcSome.id}`);
+    expect(where, !(await plain.getByRole('heading', { name: PC_NONE }).isVisible()), 'the no-PC call shows for a precinct with PCs');
+    await Promise.all([plain.waitForURL('**/contact?precinct=*'), plain.getByRole('link', { name: CONTACT_PC }).click()]);
+    const message = await plain.getByLabel(/Message/).inputValue();
+    expect(where, message.includes(`precinct ${pcSome.number} (${pcSome.name})`), `the message starts "${message.trim()}"`);
+  }
   // No axe here: it runs as a script, which this page can't. The same markup is checked with scripts on above.
   await plainCtx.close();
 } finally {

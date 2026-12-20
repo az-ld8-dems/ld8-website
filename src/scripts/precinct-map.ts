@@ -7,9 +7,11 @@
 // the list of precincts under it is the way in with a keyboard or a screen reader, and works without this script.
 import type { MultiPolygon, Polygon } from 'geojson';
 import type { GeoJSONSource, Map as MapLibreMap, StyleSpecification } from 'maplibre-gl';
+import seatData from '../data/pc-seats.json';
 import data from '../data/precincts.json';
 import { bbox, type Geometry, type Position } from '../lib/geo.ts';
 import { mapEdge } from '../lib/map-area.ts';
+import { contactPcHref, type PcSeatData, pcView } from '../lib/pc-seats.ts';
 import { type Precinct, type PrecinctData, PrecinctIndex } from '../lib/precincts.ts';
 import { TILES_PATH } from '../lib/tiles.ts';
 
@@ -17,6 +19,7 @@ import { TILES_PATH } from '../lib/tiles.ts';
 // checks it.
 const precincts = data as unknown as PrecinctData;
 const index = new PrecinctIndex(precincts);
+const seats: PcSeatData = seatData;
 const LD8 = bbox(precincts.ld8);
 // How far past LD8 the map may be moved; the street-map file is cut to the same area (src/lib/map-area.ts).
 const EDGE = mapEdge(precincts.ld8);
@@ -68,6 +71,17 @@ if (box && frame && result && template && outside && locate && status && pickFor
     }
     reveal(answer, 'officials', listed > 0);
     reveal(answer, 'no-officials', listed === 0);
+    // Its PCs, as PrecinctResult.astro shows them: the count and the quota; with none, the call to become one stands out.
+    const pc = pcView(seats.precincts[precinct.id], precinct.voters);
+    const none = pc.shown && pc.none;
+    reveal(answer, 'pc-seats', pc.shown);
+    reveal(answer, 'pc-none', none);
+    reveal(answer, 'pc-links', !none);
+    if (pc.shown) {
+      fill(answer, 'pc-filled', String(pc.filled));
+      fill(answer, 'pc-quota', String(pc.quota));
+      answer.querySelector<HTMLAnchorElement>('[data-field="pc-contact"]')?.setAttribute('href', contactPcHref(precinct.id));
+    }
     present(answer);
     pickList.value = precinct.id;
     picked = i;

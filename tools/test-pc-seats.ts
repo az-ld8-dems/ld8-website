@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { crc32, deflateRawSync } from 'node:zlib';
-import { openSeats, type PcSeatData } from '../src/lib/pc-seats.ts';
+import { contactPcHref, openSeats, type PcSeatData, pcView } from '../src/lib/pc-seats.ts';
 import type { Precinct, PrecinctData } from '../src/lib/precincts.ts';
 import { ld8Seats, readPc13b, seatChanges } from './lib/pc13b.ts';
 import { readSheet, unzip } from './lib/xlsx.ts';
@@ -180,6 +180,13 @@ assert.deepEqual(
   ['0014 Alma: 3 of 9 filled → 4 of 9 filled'],
 );
 assert.equal(openSeats({ quota: 9, filled: 4 }), 5);
+
+// What the finder shows: nothing without data or voters; the standout call only with no PCs.
+assert.deepEqual(pcView({ quota: 9, filled: 4 }, true), { shown: true, filled: 4, quota: 9, none: false });
+assert.deepEqual(pcView({ quota: 3, filled: 0 }, true), { shown: true, filled: 0, quota: 3, none: true });
+assert.deepEqual(pcView({ quota: 1, filled: 0 }, false), { shown: false });
+assert.deepEqual(pcView(undefined, true), { shown: false });
+assert.equal(contactPcHref('0014'), '/contact?precinct=0014');
 
 // ---- the committed data, once there is some
 const data = new URL('../src/data/pc-seats.json', import.meta.url);
