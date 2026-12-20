@@ -100,6 +100,10 @@ export const ui = {
     'finder.pcNoneTitle': 'This precinct has no Democratic PC yet',
     'finder.pcNone': 'No one speaks for these neighbors in the Democratic Party. You could be the first, and we’ll help you get started.',
     'finder.becomePcFirst': 'Become this precinct’s PC',
+    'finder.pcFull':
+      'Every PC seat in this precinct is filled. PCs are elected in the primary every two years, and more candidates than seats makes for a stronger precinct: meet your PCs, come to an event, and think about running next time.',
+    'finder.runForPc': 'Run for PC',
+    'finder.events': 'Come to one of our events',
     'finder.votingPlace': 'Where to vote: the County’s polling place lookup',
     'finder.outsideTitle': 'This address is outside LD8',
     'finder.outsideMore': 'Find the Democrats in your district through the Arizona Democratic Party',

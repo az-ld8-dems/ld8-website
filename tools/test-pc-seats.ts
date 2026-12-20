@@ -181,9 +181,10 @@ assert.deepEqual(
 );
 assert.equal(openSeats({ quota: 9, filled: 4 }), 5);
 
-// What the finder shows: nothing without data or voters; the standout call only with no PCs.
-assert.deepEqual(pcView({ quota: 9, filled: 4 }, true), { shown: true, filled: 4, quota: 9, none: false });
-assert.deepEqual(pcView({ quota: 3, filled: 0 }, true), { shown: true, filled: 0, quota: 3, none: true });
+// What the finder shows: nothing without data or voters; the standout call only with no PCs; the quiet note when every seat is filled.
+assert.deepEqual(pcView({ quota: 9, filled: 4 }, true), { shown: true, filled: 4, quota: 9, none: false, full: false });
+assert.deepEqual(pcView({ quota: 3, filled: 0 }, true), { shown: true, filled: 0, quota: 3, none: true, full: false });
+assert.deepEqual(pcView({ quota: 5, filled: 5 }, true), { shown: true, filled: 5, quota: 5, none: false, full: true });
 assert.deepEqual(pcView({ quota: 1, filled: 0 }, false), { shown: false });
 assert.deepEqual(pcView(undefined, true), { shown: false });
 assert.equal(contactPcHref('0014'), '/contact?precinct=0014');

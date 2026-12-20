@@ -21,12 +21,17 @@ export interface PcSeatData {
 /** Seats with no PC. */
 export const openSeats = (seats: PrecinctSeats): number => Math.max(0, seats.quota - seats.filled);
 
-/** What the finder shows about a precinct's PCs: nothing for land no one lives on or a precinct the data lacks. */
-export type PcView = { shown: false } | { shown: true; filled: number; quota: number; none: boolean };
+/**
+ * What the finder shows about a precinct's PCs: nothing for land no one lives on or a precinct the data lacks. `none` (no PC) makes
+ * the call to become one stand out; `full` (every seat filled) says so quietly and asks the visitor to run next time, since a
+ * contested PC race is a good thing.
+ */
+export type PcView = { shown: false } | { shown: true; filled: number; quota: number; none: boolean; full: boolean };
 
 export function pcView(seats: PrecinctSeats | undefined, voters: boolean): PcView {
   if (!seats || !voters) return { shown: false };
-  return { shown: true, filled: seats.filled, quota: seats.quota, none: seats.filled === 0 };
+  const none = seats.filled === 0;
+  return { shown: true, filled: seats.filled, quota: seats.quota, none, full: !none && seats.filled >= seats.quota };
 }
 
 /** The contact page, told which precinct the visitor wants to reach the PCs of. */

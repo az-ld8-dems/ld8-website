@@ -185,9 +185,10 @@ quota (A.R.S. 16-821: one, plus one per 125 registered Democrats or major fracti
 County's PC13B report on its [running for office page](https://elections.maricopa.gov/candidates/running-for-office.html#PC).
 The board chose (December 2026) to show the count and the quota, never names. The finder's answer
 ([`PrecinctResult.astro`](src/components/PrecinctResult.astro), and the map's script for a precinct picked in the browser) shows
-both, with "Contact your precinct's PCs" (to `/contact?precinct=…`, which starts the message with the precinct) and "Become a
-PC". A precinct with no PC instead gets a box in the accent color asking the visitor to become its first. Land no one lives on
-shows no PC numbers.
+both, with "Contact your precinct's PCs" (to `/contact?precinct=…`, which starts the message with the precinct), "Become a PC",
+and "Come to one of our events" (`/events`, where the monthly meeting is listed). A precinct with no PC instead gets a box in the
+accent color asking the visitor to become its first. One with every seat filled says so quietly and offers "Run for PC": the
+committee wants contested PC races. Land no one lives on shows no PC numbers.
 
 elections.maricopa.gov answers scripts with a Cloudflare bot check ("Just a moment..."), so a GitHub Action can't fetch the
 report. A person downloads it in a browser (it's named by date, e.g. `2026-10-01.xlsx`), then, on a branch:

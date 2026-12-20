@@ -3,7 +3,8 @@
  * One precinct's answer on the finder page: its name, number and districts, who represents it, and how to get involved. Rendered by the
  * server for an address or a picked precinct, and once more inside a <template> (no precinct), which the map's script fills in for a
  * precinct picked on the map or found from the device's location. The fields it fills are marked with data-field.
- * Its PCs: how many, and the precinct's quota, never names (src/data/pc-seats.json). With none, the call to become one stands out.
+ * Its PCs: how many, and the precinct's quota, never names (src/data/pc-seats.json). With none, the call to become one stands out; with
+ * every seat filled, a quiet note asks the visitor to run next time (contested PC races are welcome). Every case links to the events.
  */
 import seatData from '../data/pc-seats.json';
 import { defaultLocale } from '../i18n/config';
@@ -30,6 +31,7 @@ const POLLING_PLACE = 'https://recorder.maricopa.gov/pollingplace';
 const seats: PcSeatData = seatData;
 const pc = precinct ? pcView(seats.precincts[precinct.id], precinct.voters) : pcView(undefined, false);
 const none = pc.shown && pc.none;
+const full = pc.shown && pc.full;
 ---
 
 <h2 id="result-title" tabindex="-1" data-field="heading">{precinct ? `${heading}: ${precinct.name}` : heading}</h2>
@@ -80,18 +82,25 @@ const none = pc.shown && pc.none;
     </div>
   </dl>
   <p class="finder-note">{t('finder.pcAsOf')} {formatDate(seats.asOf)}.</p>
+  <p class="finder-note" data-field="pc-full" hidden={!full}>{t('finder.pcFull')}</p>
 </div>
 <div class="finder-pc-none" data-field="pc-none" hidden={!none}>
   <h4>{t('finder.pcNoneTitle')}</h4>
   <p>{t('finder.pcNone')}</p>
   <a class="button button--accent" href="/become-a-pc">{t('finder.becomePcFirst')}</a>
 </div>
-<ul data-field="pc-links" hidden={none}>
-  <li>
+<ul>
+  <li data-field="pc-contact-item" hidden={none}>
     <a href={precinct && pc.shown ? contactPcHref(precinct.id) : '/contact'} data-field="pc-contact">{t('finder.contactPc')}</a>
   </li>
-  <li>
+  <li data-field="pc-become" hidden={none || full}>
     <a href="/become-a-pc">{t('finder.becomePc')}</a>
+  </li>
+  <li data-field="pc-run" hidden={!full}>
+    <a href="/become-a-pc">{t('finder.runForPc')}</a>
+  </li>
+  <li>
+    <a href="/events">{t('finder.events')}</a>
   </li>
 </ul>
 <p>

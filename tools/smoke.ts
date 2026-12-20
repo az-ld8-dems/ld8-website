@@ -35,14 +35,17 @@ const expect = (where: string, ok: boolean, what: string) => {
 const quirks = { chromium: chromiumQuirks, firefox: firefoxQuirks, webkit: webkitQuirks }[name as keyof typeof launchers];
 const ignored = new Map<string, number>();
 
-// Two precincts from the committed PC data, one with PCs and one with none (its call to become one stands out), whichever they are
-// this month. Either may be missing once every precinct has PCs, or none has.
+// Precincts from the committed PC data, whichever they are this month: one with some seats open, one with no PC (its call to become
+// one stands out), one with every seat filled (a quiet note and "Run for PC"). Any may be missing: in October 2026 none was full.
 const readJson = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const pcSeats: PcSeatData = readJson('../src/data/pc-seats.json');
 const lived = (readJson('../src/data/precincts.json') as PrecinctData).precincts.filter((p) => p.voters);
-const pcSome = lived.find((p) => (pcSeats.precincts[p.id]?.filled ?? 0) > 0);
-const pcNone = lived.find((p) => pcSeats.precincts[p.id]?.filled === 0);
+const seatsOf = (p: { id: string }) => pcSeats.precincts[p.id] ?? { quota: 0, filled: -1 };
+const pcSome = lived.find((p) => seatsOf(p).filled > 0 && seatsOf(p).filled < seatsOf(p).quota);
+const pcNone = lived.find((p) => seatsOf(p).filled === 0);
+const pcFull = lived.find((p) => seatsOf(p).filled > 0 && seatsOf(p).filled >= seatsOf(p).quota);
 const PC_NONE = 'This precinct has no Democratic PC yet';
+const PC_FULL = 'Every PC seat in this precinct is filled.';
 const CONTACT_PC = 'Contact your precinct’s PCs';
 
 // Every public page, and the text that proves it rendered its content. `status` is for the pages that answer 404 on purpose.
@@ -378,8 +381,9 @@ try {
     districts.shown.every((cd) => cd === districts.cd) && districts.hidden.every((cd) => cd !== districts.cd) && districts.all === 1,
     `CD${districts.cd}: representatives shown for ${districts.shown.join(', ')}, hidden for ${districts.hidden.join(', ')}, ${districts.all} for all of LD8`,
   );
-  // Its PCs: the count and the quota from the data; a contact link when it has some, the standout call to become one when it has none.
-  for (const p of [pcSome, pcNone]) {
+  // Its PCs: the count and the quota from the data; a contact link when it has some, the standout call to become one when it has none,
+  // a quiet note and "Run for PC" when every seat is filled; the events link always.
+  for (const p of [pcSome, pcNone, pcFull]) {
     if (!p) continue;
     const seats = pcSeats.precincts[p.id];
     where = `finder map: PCs in ${p.name}`;
@@ -403,6 +407,13 @@ try {
       const href = await contact.getAttribute('href');
       expect(where, href === `/contact?precinct=${p.id}`, `the contact link goes to ${href}`);
     }
+    const full = p === pcFull;
+    expect(where, (await mapPage.getByText(PC_FULL).isVisible()) === full, `the all-filled note shows: ${!full}`);
+    expect(where, (await mapPage.getByRole('link', { name: 'Run for PC' }).isVisible()) === full, `Run for PC shows: ${!full}`);
+    const becomeShown = await mapPage.getByRole('link', { name: 'Become a PC', exact: true }).isVisible();
+    expect(where, becomeShown === (p === pcSome), `Become a PC shows: ${becomeShown}`);
+    const events = await mapPage.getByRole('link', { name: 'Come to one of our events' }).getAttribute('href');
+    expect(where, events === '/events', `the events link goes to ${events}`);
     await check(mapPage, where);
   }
   where = 'finder map: my location';

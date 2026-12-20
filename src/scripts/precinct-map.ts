@@ -71,12 +71,17 @@ if (box && frame && result && template && outside && locate && status && pickFor
     }
     reveal(answer, 'officials', listed > 0);
     reveal(answer, 'no-officials', listed === 0);
-    // Its PCs, as PrecinctResult.astro shows them: the count and the quota; with none, the call to become one stands out.
+    // Its PCs, as PrecinctResult.astro shows them: the count and the quota; with none, the call to become one stands out; with every
+    // seat filled, a quiet note and "Run for PC".
     const pc = pcView(seats.precincts[precinct.id], precinct.voters);
     const none = pc.shown && pc.none;
+    const full = pc.shown && pc.full;
     reveal(answer, 'pc-seats', pc.shown);
     reveal(answer, 'pc-none', none);
-    reveal(answer, 'pc-links', !none);
+    reveal(answer, 'pc-full', full);
+    reveal(answer, 'pc-contact-item', !none);
+    reveal(answer, 'pc-become', !none && !full);
+    reveal(answer, 'pc-run', full);
     if (pc.shown) {
       fill(answer, 'pc-filled', String(pc.filled));
       fill(answer, 'pc-quota', String(pc.quota));
