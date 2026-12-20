@@ -180,7 +180,7 @@ The lookup ([`src/lib/precincts.ts`](src/lib/precincts.ts)) finds the precinct a
 
 ### PC seats
 
-[`src/data/pc-seats.json`](src/data/pc-seats.json) will hold each LD8 precinct's Democratic precinct committeeman seats: the
+`src/data/pc-seats.json` (written by the first import) will hold each LD8 precinct's Democratic precinct committeeman seats: the
 quota (A.R.S. 16-821: one, plus one per 125 registered Democrats or major fraction of 125) and how many are filled, from the
 County's PC13B report on its [running for office page](https://elections.maricopa.gov/candidates/running-for-office.html#PC).
 Nothing on the site shows it yet: the board is deciding what PC information to show.
