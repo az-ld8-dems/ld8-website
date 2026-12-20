@@ -1,0 +1,238 @@
+{
+  "source": "Maricopa County Elections, PC13B report (https://elections.maricopa.gov/candidates/running-for-office.html#PC)",
+  "asOf": "2026-10-01",
+  "precincts": {
+    "0014": {
+      "quota": 1,
+      "filled": 0
+    },
+    "0030": {
+      "quota": 9,
+      "filled": 4
+    },
+    "0048": {
+      "quota": 11,
+      "filled": 6
+    },
+    "0049": {
+      "quota": 12,
+      "filled": 3
+    },
+    "0051": {
+      "quota": 7,
+      "filled": 2
+    },
+    "0062": {
+      "quota": 4,
+      "filled": 1
+    },
+    "0090": {
+      "quota": 10,
+      "filled": 8
+    },
+    "0167": {
+      "quota": 8,
+      "filled": 5
+    },
+    "0198": {
+      "quota": 7,
+      "filled": 1
+    },
+    "0226": {
+      "quota": 6,
+      "filled": 0
+    },
+    "0245": {
+      "quota": 4,
+      "filled": 0
+    },
+    "0266": {
+      "quota": 12,
+      "filled": 3
+    },
+    "0277": {
+      "quota": 6,
+      "filled": 0
+    },
+    "0301": {
+      "quota": 5,
+      "filled": 3
+    },
+    "0382": {
+      "quota": 10,
+      "filled": 1
+    },
+    "0389": {
+      "quota": 6,
+      "filled": 1
+    },
+    "0390": {
+      "quota": 11,
+      "filled": 6
+    },
+    "0403": {
+      "quota": 10,
+      "filled": 4
+    },
+    "0408": {
+      "quota": 6,
+      "filled": 3
+    },
+    "0410": {
+      "quota": 1,
+      "filled": 0
+    },
+    "0415": {
+      "quota": 2,
+      "filled": 0
+    },
+    "0488": {
+      "quota": 7,
+      "filled": 2
+    },
+    "0504": {
+      "quota": 5,
+      "filled": 1
+    },
+    "0518": {
+      "quota": 4,
+      "filled": 1
+    },
+    "0523": {
+      "quota": 8,
+      "filled": 4
+    },
+    "0568": {
+      "quota": 1,
+      "filled": 0
+    },
+    "0599": {
+      "quota": 10,
+      "filled": 2
+    },
+    "0601": {
+      "quota": 3,
+      "filled": 2
+    },
+    "0614": {
+      "quota": 6,
+      "filled": 2
+    },
+    "0628": {
+      "quota": 8,
+      "filled": 1
+    },
+    "0638": {
+      "quota": 7,
+      "filled": 1
+    },
+    "0639": {
+      "quota": 7,
+      "filled": 0
+    },
+    "0642": {
+      "quota": 6,
+      "filled": 2
+    },
+    "0652": {
+      "quota": 1,
+      "filled": 0
+    },
+    "0653": {
+      "quota": 2,
+      "filled": 0
+    },
+    "0663": {
+      "quota": 8,
+      "filled": 3
+    },
+    "0664": {
+      "quota": 6,
+      "filled": 0
+    },
+    "0691": {
+      "quota": 11,
+      "filled": 5
+    },
+    "0695": {
+      "quota": 10,
+      "filled": 0
+    },
+    "0703": {
+      "quota": 10,
+      "filled": 3
+    },
+    "0709": {
+      "quota": 10,
+      "filled": 8
+    },
+    "0719": {
+      "quota": 8,
+      "filled": 1
+    },
+    "0737": {
+      "quota": 6,
+      "filled": 3
+    },
+    "0747": {
+      "quota": 5,
+      "filled": 4
+    },
+    "0752": {
+      "quota": 2,
+      "filled": 0
+    },
+    "0785": {
+      "quota": 6,
+      "filled": 3
+    },
+    "0798": {
+      "quota": 5,
+      "filled": 0
+    },
+    "0819": {
+      "quota": 9,
+      "filled": 2
+    },
+    "0830": {
+      "quota": 4,
+      "filled": 1
+    },
+    "0831": {
+      "quota": 4,
+      "filled": 1
+    },
+    "0848": {
+      "quota": 1,
+      "filled": 0
+    },
+    "0859": {
+      "quota": 9,
+      "filled": 7
+    },
+    "0865": {
+      "quota": 6,
+      "filled": 0
+    },
+    "0872": {
+      "quota": 5,
+      "filled": 4
+    },
+    "0876": {
+      "quota": 8,
+      "filled": 6
+    },
+    "0901": {
+      "quota": 6,
+      "filled": 1
+    },
+    "0906": {
+      "quota": 2,
+      "filled": 0
+    },
+    "0934": {
+      "quota": 6,
+      "filled": 2
+    }
+  }
+}

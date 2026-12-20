@@ -180,7 +180,7 @@ The lookup ([`src/lib/precincts.ts`](src/lib/precincts.ts)) finds the precinct a
 
 ### PC seats
 
-`src/data/pc-seats.json` (written by the first import) will hold each LD8 precinct's Democratic precinct committeeman seats: the
+[`src/data/pc-seats.json`](src/data/pc-seats.json) holds each LD8 precinct's Democratic precinct committeeman seats: the
 quota (A.R.S. 16-821: one, plus one per 125 registered Democrats or major fraction of 125) and how many are filled, from the
 County's PC13B report on its [running for office page](https://elections.maricopa.gov/candidates/running-for-office.html#PC).
 Nothing on the site shows it yet: the board is deciding what PC information to show.
@@ -193,9 +193,10 @@ node tools/import-pcs.ts ~/Downloads/2026-10-01.xlsx
 ```
 
 [`tools/import-pcs.ts`](tools/import-pcs.ts) reads the spreadsheet (no package: an `.xlsx` is a zip of XML,
-[`tools/lib/xlsx.ts`](tools/lib/xlsx.ts)), finds the party, precinct, quota and filled (or vacant) columns by their headers
-([`tools/lib/pc13b.ts`](tools/lib/pc13b.ts)), and writes the file only if every LD8 precinct with voters appears once, under
-LD8, with no more filled seats than its quota. It prints what changed since the last import, for the pull request. It refuses a
+[`tools/lib/xlsx.ts`](tools/lib/xlsx.ts)), finds the party, precinct, quota and filled columns by their headers
+([`tools/lib/pc13b.ts`](tools/lib/pc13b.ts)), and writes the file only if every LD8 precinct with voters is there, under
+LD8, with the same counts on each of its rows (the report has one row per PC), as many PCs named as seats filled, and no more
+filled seats than its quota. It prints what changed since the last import, for the pull request. It refuses a
 report older than the one already imported, and a web page saved in place of the spreadsheet. Only the counts are kept, never
 names. Once [`pc-seats-reminder.yml`](ci-proposed/pc-seats-reminder.yml) is in `.github/workflows/`, it opens an issue on the
 5th of each month with these steps.

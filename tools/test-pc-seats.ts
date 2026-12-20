@@ -91,39 +91,55 @@ for (const deflate of [true, false]) {
   assert.deepEqual(rows, [['PC13B report'], [], ['', 'rich text', '', 'R&D', '12', 'TRUE', 'formula', ''], []], `deflate ${deflate}`);
 }
 
-// ---- the PC13B parser: columns by header, title rows and totals skipped
+// ---- the PC13B parser, on the report's layout (made-up names): one row per PC, the precinct's counts repeated on each
+const HEAD = [
+  'Party',
+  'Precinct',
+  'Precinct Name',
+  'Full Name',
+  'Effective Date',
+  'PC Quota',
+  'PC Filled',
+  'PC Vacancy',
+  'Con',
+  'Leg',
+  'Sup',
+];
 const report: string[][] = [
-  ['PC13B - PRECINCT COMMITTEEMEN QUOTA REPORT'],
-  ['AS OF 10/01/2026'],
-  [],
-  ['Party', 'LD', 'PREC #', 'Precinct', 'Quota', 'Filled', 'Vacant', 'CON', 'SUP'],
-  ['DEM', '8', '0014', 'ALMA', '9', '4', '5', '1', '2'],
-  ['REP', '8', '0014', 'ALMA', '5', '5', '0', '1', '2'],
-  ['DEM', '8', '30', 'ARCADIA', '12', '12', '0', '1', '2'],
-  ['DEM', '9', '0999', 'ELSEWHERE', '3', '1', '2', '4', '5'],
-  ['', '', '', 'TOTAL', '29', '22', '7', '', ''],
+  HEAD,
+  ['DEM', '0014', 'ALMA', 'DOE, JANE', '07/21/2026', '3', '2', '1', '1', '8', '2'],
+  ['DEM', '0014', 'ALMA', 'ROE, RICHARD', '07/21/2026', '3', '2', '1', '1', '8', '2'],
+  ['GRN', '0014', 'ALMA', 'NO PC ON FILE', '', '1', '0', '1', '1', '8', '2'],
+  ['REP', '0014', 'ALMA', 'POE, PAT', '07/21/2026', '5', '1', '4', '1', '8', '2'],
+  ['DEM', '0030', 'ARCADIA', 'NO PC ON FILE', '', '4', '0', '4', '1', '8', '2'],
+  ['DEM', '0999', 'ELSEWHERE', 'LOE, LEE', '07/21/2026', '2', '1', '1', '4', '9', '5'],
+  ['REP', '', '', 'UNPLACED, SAM', '', '0', '0', '0', '', '', ''], // the report ends with PCs not placed in a precinct
 ];
 const rows = readPc13b(report);
-assert.equal(rows.length, 4, 'the totals row is skipped');
-assert.deepEqual(rows[0], { party: 'DEM', precinct: 14, ld: 8, quota: 9, filled: 4 });
-
-// Only vacancies: filled is quota minus vacant. Another set of header names.
-assert.deepEqual(
-  readPc13b([
-    ['PARTY', 'PCT#', 'QUOTA', 'VACANCIES'],
-    ['DEM', '0014 ALMA', '9.0', '5'],
-  ]),
-  [{ party: 'DEM', precinct: 14, quota: 9, filled: 4 }],
+assert.equal(rows.length, 6, 'the rows with no precinct are skipped');
+assert.deepEqual(rows[0], { party: 'DEM', precinct: 14, ld: 8, quota: 3, filled: 2, named: true });
+assert.equal(rows[4]?.named, false, 'NO PC ON FILE names no one');
+assert.ok(
+  rows.every((r) => !Object.values(r).some((v) => typeof v === 'string' && v.includes(','))),
+  'no names are kept',
 );
+
+// A title row above the header, columns in another order, only vacancies: filled is quota minus vacant.
+assert.deepEqual(readPc13b([['PC13B'], ['QUOTA', 'PARTY', 'PCT#', 'VACANCIES'], ['9.0', 'DEM', '0014', '5']]), [
+  { party: 'DEM', precinct: 14, quota: 9, filled: 4 },
+]);
+assert.deepEqual(readPc13b([['PC13B report'], ['Party', 'Precinct', 'PC Quota', 'PC Filled'], ['DEM', '14', '9', '4']]), [
+  { party: 'DEM', precinct: 14, quota: 9, filled: 4 },
+]);
 assert.throws(
   () =>
     readPc13b([
-      ['PARTY', 'PREC#', 'QUOTA'],
-      ['DEM', '14', '9'],
+      ['Party', 'Precinct Name', 'PC Quota', 'PC Filled'],
+      ['DEM', 'ALMA', '9', '4'],
     ]),
-  /header row has: PARTY \| PREC# \| QUOTA/,
+  /header row has: Party \| Precinct Name \| PC Quota \| PC Filled/,
 );
-assert.throws(() => readPc13b([['Just a moment...']]), /no row with a QUOTA column/);
+assert.throws(() => readPc13b([['Just a moment...']]), /no row with a quota column/);
 
 // ---- picking out LD8's Democratic seats
 const precinct = (id: string, name: string, voters = true): Precinct => ({
@@ -136,19 +152,23 @@ const precinct = (id: string, name: string, voters = true): Precinct => ({
   geometry: { type: 'Polygon', coordinates: [] },
 });
 const ld8 = [precinct('0014', 'Alma'), precinct('0030', 'Arcadia'), precinct('0568', 'Nvp 21', false)];
-assert.deepEqual(ld8Seats(rows, ld8), { '0014': { quota: 9, filled: 4 }, '0030': { quota: 12, filled: 12 } });
+assert.deepEqual(ld8Seats(rows, ld8), { '0014': { quota: 3, filled: 2 }, '0030': { quota: 4, filled: 0 } });
 
-const dem = (p: number, quota: number, filled: number, ld?: number) => ({
+const dem = (p: number, quota: number, filled: number, more: { ld?: number; named?: boolean } = {}) => ({
   party: 'DEM',
   precinct: p,
   quota,
   filled,
-  ...(ld ? { ld } : {}),
+  ...more,
 });
 assert.throws(() => ld8Seats([dem(14, 9, 4)], ld8), /0030 Arcadia has no Democratic row/);
-assert.throws(() => ld8Seats([dem(14, 9, 4), dem(14, 9, 4), dem(30, 1, 0)], ld8), /0014 Alma appears more than once/);
-assert.throws(() => ld8Seats([dem(14, 9, 4, 9), dem(30, 1, 0)], ld8), /0014 Alma is listed under LD9/);
+assert.throws(() => ld8Seats([dem(14, 9, 4), dem(14, 9, 5), dem(30, 1, 0)], ld8), /0014 Alma's rows disagree/);
+assert.throws(() => ld8Seats([dem(14, 9, 4, { ld: 9 }), dem(30, 1, 0)], ld8), /0014 Alma is listed under LD9/);
 assert.throws(() => ld8Seats([dem(14, 3, 4), dem(30, 1, 0)], ld8), /0014 Alma has 4 filled of 3 seats/);
+assert.throws(
+  () => ld8Seats([dem(14, 3, 2, { named: true }), dem(30, 1, 0, { named: false })], ld8),
+  /0014 Alma names 1 PCs but counts 2 filled/,
+);
 
 const names = new Map(ld8.map((p) => [p.id, p.name]));
 assert.deepEqual(
