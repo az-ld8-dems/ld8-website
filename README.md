@@ -58,7 +58,7 @@ run with one.) Local secrets go in `.env` ([`.env.example`](.env.example)).
 | `npm run preview` | Build, then serve on the real Workers runtime |
 | `npm run deploy`  | Build, then `cf deploy --prebuilt`            |
 | `npm run typecheck` | `astro check` for the site, `tsc` for `tools/` |
-| `npm test`        | Unit tests: date formatting, PDF links, the calendar feed (recurring, moved and cancelled events), the precinct lookup and its data, the address lookup, the EmDash seed, the content files, Lighthouse budget rules |
+| `npm test`        | Unit tests: date formatting, PDF links, the calendar feed (recurring, moved and cancelled events), the precinct lookup and its data, the PC seat import, the address lookup, the EmDash seed, the content files, Lighthouse budget rules |
 | `npm run check`   | Biome lint + format (warnings fail); `npm run fix` applies safe fixes |
 | `npm run smoke`   | Playwright through every page with axe, light/dark, phone/desktop (`SMOKE_BROWSER=firefox\|webkit` for the others) |
 | `npm run lighthouse` | Lighthouse budgets on every kind of page, phone and desktop |
@@ -177,6 +177,28 @@ named by year), it opens an issue: point `PRECINCT_LAYER` in [`tools/lib/precinc
 at it once it takes effect.
 
 The lookup ([`src/lib/precincts.ts`](src/lib/precincts.ts)) finds the precinct a point is in, with no outside service.
+
+### PC seats
+
+[`src/data/pc-seats.json`](src/data/pc-seats.json) will hold each LD8 precinct's Democratic precinct committeeman seats: the
+quota (A.R.S. 16-821: one, plus one per 125 registered Democrats or major fraction of 125) and how many are filled, from the
+County's PC13B report on its [running for office page](https://elections.maricopa.gov/candidates/running-for-office.html#PC).
+Nothing on the site shows it yet: the board is deciding what PC information to show.
+
+elections.maricopa.gov answers scripts with a Cloudflare bot check ("Just a moment..."), so a GitHub Action can't fetch the
+report. A person downloads it in a browser (it's named by date, e.g. `2026-10-01.xlsx`), then, on a branch:
+
+```bash
+node tools/import-pcs.ts ~/Downloads/2026-10-01.xlsx
+```
+
+[`tools/import-pcs.ts`](tools/import-pcs.ts) reads the spreadsheet (no package: an `.xlsx` is a zip of XML,
+[`tools/lib/xlsx.ts`](tools/lib/xlsx.ts)), finds the party, precinct, quota and filled (or vacant) columns by their headers
+([`tools/lib/pc13b.ts`](tools/lib/pc13b.ts)), and writes the file only if every LD8 precinct with voters appears once, under
+LD8, with no more filled seats than its quota. It prints what changed since the last import, for the pull request. It refuses a
+report older than the one already imported, and a web page saved in place of the spreadsheet. Only the counts are kept, never
+names. Once [`pc-seats-reminder.yml`](ci-proposed/pc-seats-reminder.yml) is in `.github/workflows/`, it opens an issue on the
+5th of each month with these steps.
 
 ## Loading the starting content
 

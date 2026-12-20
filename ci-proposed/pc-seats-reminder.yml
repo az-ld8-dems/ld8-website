@@ -1,0 +1,43 @@
+name: pc seats reminder
+# Once a month, opens an issue asking a person to download the County's PC13B report and import it (tools/import-pcs.ts). It can't
+# fetch the report itself: elections.maricopa.gov answers scripts with a "Just a moment..." bot check. It touches only this
+# repository's issues: no checkout, no County site. Skips the month if last month's issue is still open.
+# Also runs by hand: Actions > pc seats reminder > Run workflow.
+on:
+  schedule:
+    - cron: '23 15 5 * *' # the 5th of each month, 8:23 in Arizona
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          prefix='Import the PC seat numbers'
+          if gh issue list --state open --limit 200 --json title --jq '.[].title' | grep -qF "$prefix"; then
+            echo 'An earlier reminder is still open; not opening another.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          cat > "$RUNNER_TEMP/body.md" <<'EOF'
+          The County's PC13B report lists each precinct's precinct committeeman seats: the quota, and how many are filled.
+          Its site turns away scripts, so this one is by hand.
+
+          1. In a browser, open https://elections.maricopa.gov/candidates/running-for-office.html#PC and download the newest
+             PC13B spreadsheet (it's named by date, e.g. `2026-10-01.xlsx`). If it's no newer than the date in
+             `src/data/pc-seats.json`, close this issue: nothing to do this month.
+          2. In a checkout of `main`, on a new branch:
+             ```bash
+             node tools/import-pcs.ts ~/Downloads/2026-10-01.xlsx
+             ```
+             It prints what changed, or why it changed nothing (a precinct missing, a renamed column).
+          3. Commit `src/data/pc-seats.json`, open a pull request with the printed changes, and close this issue.
+          EOF
+          gh issue create --title "$prefix: $(date -u +'%B %Y')" --body-file "$RUNNER_TEMP/body.md"
