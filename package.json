@@ -47,7 +47,7 @@
     "@types/react-dom": "^19.2.0",
     "cf": "^1.1.0",
     "lighthouse": "13.8.0",
-    "maplibre-gl": "6.17.0",
+    "maplibre-gl": "6.22.0",
     "playwright": "1.66.0",
     "pmtiles": "4.5.0",
     "typescript": "^5.9.3",
