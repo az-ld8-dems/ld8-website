@@ -61,6 +61,7 @@ run with one.) Local secrets go in `.env` ([`.env.example`](.env.example)).
 | `npm test`        | Unit tests: date formatting, PDF links, the calendar feed (recurring, moved and cancelled events), the precinct lookup and its data, the PC seat import, the address lookup, the contact form, the EmDash seed, the content files, Lighthouse budget rules |
 | `npm run check`   | Biome lint + format (warnings fail); `npm run fix` applies safe fixes |
 | `npm run smoke`   | Playwright through every page with axe, light/dark, phone/desktop (`SMOKE_BROWSER=firefox\|webkit` for the others) |
+| `npm run links -- --url …` | Crawls a running site from its homepage: lists published pages nothing links to, and broken links (the smoke test does the same with made-up content) |
 | `npm run lighthouse` | Lighthouse budgets on every kind of page, phone and desktop |
 | `npm run content:load -- --url …` | Loads [`content/`](content/) into an EmDash site ([below](#loading-the-starting-content)) |
 

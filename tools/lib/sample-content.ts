@@ -20,6 +20,17 @@ export function text(...paragraphs: string[]): Block[] {
   }));
 }
 
+// One paragraph that is a link to a page of the site.
+function linkTo(href: string, label: string): Block {
+  return {
+    _type: 'block',
+    _key: 'link',
+    style: 'normal',
+    markDefs: [{ _type: 'link', _key: 'href', href }],
+    children: [{ _type: 'span', _key: 's0', text: label, marks: ['href'] }],
+  };
+}
+
 // Days from now as an ISO time, at 7 pm Arizona time (02:00 UTC the next day), so "upcoming" stays true whenever the test runs.
 function eveningIn(days: number): string {
   const d = new Date();
@@ -148,7 +159,7 @@ export const sampleContent = {
       data: { title: 'Draft official that must not show', office: 'Hidden', sort_order: 5 },
     },
   ],
-  // Voting Info and Become a PC have no entry, so their homepage cards show without a photo.
+  // Voting Info has no entry and Become a PC no photo, so their homepage cards show without one.
   pages: [
     {
       id: 'page-home',
@@ -165,7 +176,8 @@ export const sampleContent = {
         photo: photo('arizona-flag.jpg', 'Two sample flags', 1600, 1067),
         photo_credit: 'Sam Sample / Sample Photos',
         photo_credit_url: 'https://example.org/photo',
-        content: text('Made-up ways to help.'),
+        // The only link to the sample resources page, as Get Involved is to PC Resources.
+        content: [...text('Made-up ways to help.'), linkTo(`/${SAMPLE.page.slug}`, SAMPLE.page.title)],
       },
     },
     {
@@ -185,6 +197,25 @@ export const sampleContent = {
       slug: SAMPLE.page.slug,
       status: 'published',
       data: { title: SAMPLE.page.title, content: text('Made-up resources.') },
+    },
+    // The other pages the footer links to.
+    {
+      id: 'page-become-a-pc',
+      slug: 'become-a-pc',
+      status: 'published',
+      data: { title: 'Become a PC', content: text('A made-up page.') },
+    },
+    {
+      id: 'page-know-your-rights',
+      slug: 'know-your-rights',
+      status: 'published',
+      data: { title: 'Know Your Rights', content: text('A made-up page.') },
+    },
+    {
+      id: 'page-protest-guidelines',
+      slug: 'protest-guidelines',
+      status: 'published',
+      data: { title: 'Protest Guidelines', content: text('A made-up page.') },
     },
   ],
 };
