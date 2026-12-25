@@ -58,7 +58,7 @@ run with one.) Local secrets go in `.env` ([`.env.example`](.env.example)).
 | `npm run preview` | Build, then serve on the real Workers runtime |
 | `npm run deploy`  | Build, then `cf deploy --prebuilt`            |
 | `npm run typecheck` | `astro check` for the site, `tsc` for `tools/` |
-| `npm test`        | Unit tests: date formatting, PDF links, the calendar feed (recurring, moved and cancelled events), the precinct lookup and its data, the PC seat import, the address lookup, the EmDash seed, the content files, Lighthouse budget rules |
+| `npm test`        | Unit tests: date formatting, PDF links, the calendar feed (recurring, moved and cancelled events), the precinct lookup and its data, the PC seat import, the address lookup, the contact form, the EmDash seed, the content files, Lighthouse budget rules |
 | `npm run check`   | Biome lint + format (warnings fail); `npm run fix` applies safe fixes |
 | `npm run smoke`   | Playwright through every page with axe, light/dark, phone/desktop (`SMOKE_BROWSER=firefox\|webkit` for the others) |
 | `npm run lighthouse` | Lighthouse budgets on every kind of page, phone and desktop |
@@ -206,6 +206,28 @@ report older than the one already imported, and a web page saved in place of the
 names. Once [`pc-seats-reminder.yml`](ci-proposed/pc-seats-reminder.yml) is in `.github/workflows/`, it opens an issue on the
 5th of each month with these steps.
 
+## Contact form
+
+[`/contact`](src/pages/contact.astro) emails each message to the committee's inbox through Cloudflare
+([`src/lib/contact.ts`](src/lib/contact.ts), the `CONTACT_EMAIL` binding in [`cloudflare.config.ts`](cloudflare.config.ts)). "Reply"
+answers the visitor. The site doesn't store messages or log what's in them. A hidden field catches simple spam scripts, and
+each visitor (by IP address, which the site doesn't store) can send 3 messages a minute, everyone together 20: past that, the page asks
+to wait a minute and keeps the message. The limits are in `cloudflare.config.ts`. The inbox
+(`CONTACT_ADDRESS`, also shown in the footer) and the sender (`CONTACT_SENDER`) are in [`src/lib/site.ts`](src/lib/site.ts). Local
+runs and the tests only pretend to send.
+
+Sending to a verified address is free on Cloudflare's Workers Free plan. **Set it up once in the Cloudflare dashboard, before
+deploying the form** (or changing either address), in the account that holds the site:
+
+1. **Compute > Email Service > Email Routing > Destination Addresses:** add the inbox's address. Cloudflare emails it a link; someone
+   who can read that inbox opens it and picks **Verify email address**. Don't turn on Email Routing itself: that is for receiving mail.
+2. **Compute > Email Service > Email Sending > Onboard Domain:** pick the sender's domain. Cloudflare adds the DNS records, all under
+   `cf-bounce` except a DMARC record if there is none. They usually work within 15 minutes.
+
+After the deploy, send a message from the live page and check that it arrives (look in spam too) and that Reply goes to the address
+you typed. If the page says the message wasn't sent, the Worker's logs have a line starting `[contact]` with Cloudflare's
+[error code](https://developers.cloudflare.com/email-service/api/send-emails/workers-api/).
+
 ## Loading the starting content
 
 The pages, officials and documents carried over from the old site are files in
@@ -308,7 +330,8 @@ command. The database ID is the one in `cloudflare.config.ts`.
 ### Moving from the demo domain to azld8dems.org
 
 Change `domains` in `cloudflare.config.ts` and `SITE_URL` in
-`astro.config.mjs`, after azld8dems.org's DNS is on Cloudflare. Passkeys made on
+`astro.config.mjs`, after azld8dems.org's DNS is on Cloudflare. Change `CONTACT_SENDER` in `src/lib/site.ts` too, once the new
+domain is set up for Email Sending ([Contact form](#contact-form)). Passkeys made on
 azld8cures.com won't work on azld8dems.org: each editor adds a new passkey after
 the move (or the site is set up fresh there).
 
@@ -347,7 +370,7 @@ turn on EmDash's i18n for that locale. English URLs don't change.
 
 - Precinct finder: the representatives for each district, and links to the finder from the other pages
 - Mailchimp newsletter signup (needs an API key from the Mailchimp admin)
-- Contact form backend: an Astro API route + Cloudflare Turnstile
+- Cloudflare Turnstile on the contact form, if spam gets past the hidden field and the limits
 - Officials' photos on `/officials`
 - `public/_headers` with CSP / `X-Frame-Options` / etc.
 - A broken-link check
