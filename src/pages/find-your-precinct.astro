@@ -374,6 +374,29 @@ const AZ_DEMS = 'https://azdem.org/';
     margin: 0;
     font: 700 26px / 30px var(--font-display);
   }
+  .finder-result :global(.finder-note) {
+    margin-top: 0;
+    color: var(--muted);
+    font-size: var(--text-small);
+    line-height: var(--line-small);
+  }
+  /* A precinct with no Democratic PC: the call to become one is the answer's one accent, and stands out. No display here, so the
+     hidden attribute still hides it. */
+  .finder-result :global(.finder-pc-none) {
+    margin: var(--space-md) 0;
+    padding: var(--space-lg);
+    border: 2px solid var(--accent);
+    border-inline-start-width: 8px;
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface-raised));
+  }
+  .finder-result :global(.finder-pc-none h4) {
+    margin: 0 0 var(--space-xs);
+    font: 700 26px / 30px var(--font-display);
+  }
+  .finder-result :global(.finder-pc-none p) {
+    margin: 0 0 var(--space-md);
+  }
   .finder-result > :global(:first-child) {
     margin-top: 0;
   }

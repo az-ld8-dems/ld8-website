@@ -3,15 +3,20 @@
  * One precinct's answer on the finder page: its name, number and districts, who represents it, and how to get involved. Rendered by the
  * server for an address or a picked precinct, and once more inside a <template> (no precinct), which the map's script fills in for a
  * precinct picked on the map or found from the device's location. The fields it fills are marked with data-field.
+ * Its PCs: how many, and the precinct's quota, never names (src/data/pc-seats.json). With none, the call to become one stands out; with
+ * every seat filled, a quiet note asks the visitor to run next time (contested PC races are welcome). Every case links to the events.
  */
+import seatData from '../data/pc-seats.json';
 import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
+import { formatDate } from '../lib/format';
+import { contactPcHref, type PcSeatData, pcView } from '../lib/pc-seats';
 import type { Precinct } from '../lib/precincts';
 import { type Representative, represents } from '../lib/representatives';
 
 interface Props {
   /** Left out for the template. */
-  precinct?: Pick<Precinct, 'name' | 'number' | 'cd' | 'voters'>;
+  precinct?: Pick<Precinct, 'id' | 'name' | 'number' | 'cd' | 'voters'>;
   /** "Your precinct" for an address, "Precinct" for one picked from the list. */
   heading: string;
   /** Every official. With a precinct, only the ones who represent it are listed; the template lists them all, each with its
@@ -23,6 +28,10 @@ const { precinct, heading, officials } = Astro.props;
 const listed = precinct ? officials.filter((o) => represents(o, precinct.cd)) : officials;
 const t = useTranslations(defaultLocale);
 const POLLING_PLACE = 'https://recorder.maricopa.gov/pollingplace';
+const seats: PcSeatData = seatData;
+const pc = precinct ? pcView(seats.precincts[precinct.id], precinct.voters) : pcView(undefined, false);
+const none = pc.shown && pc.none;
+const full = pc.shown && pc.full;
 ---
 
 <h2 id="result-title" tabindex="-1" data-field="heading">{precinct ? `${heading}: ${precinct.name}` : heading}</h2>
@@ -61,12 +70,37 @@ const POLLING_PLACE = 'https://recorder.maricopa.gov/pollingplace';
 </p>
 <h3>{t('finder.pcTitle')}</h3>
 <p>{t('finder.pcIntro')}</p>
+<div data-field="pc-seats" hidden={!pc.shown}>
+  <dl class="finder-facts">
+    <div>
+      <dt>{t('finder.pcFilled')}</dt>
+      <dd data-field="pc-filled">{pc.shown ? pc.filled : ''}</dd>
+    </div>
+    <div>
+      <dt>{t('finder.pcQuota')}</dt>
+      <dd data-field="pc-quota">{pc.shown ? pc.quota : ''}</dd>
+    </div>
+  </dl>
+  <p class="finder-note">{t('finder.pcAsOf')} {formatDate(seats.asOf)}.</p>
+  <p class="finder-note" data-field="pc-full" hidden={!full}>{t('finder.pcFull')}</p>
+</div>
+<div class="finder-pc-none" data-field="pc-none" hidden={!none}>
+  <h4>{t('finder.pcNoneTitle')}</h4>
+  <p>{t('finder.pcNone')}</p>
+  <a class="button button--accent" href="/become-a-pc">{t('finder.becomePcFirst')}</a>
+</div>
 <ul>
-  <li>
+  <li data-field="pc-contact-item" hidden={none}>
+    <a href={precinct && pc.shown ? contactPcHref(precinct.id) : '/contact'} data-field="pc-contact">{t('finder.contactPc')}</a>
+  </li>
+  <li data-field="pc-become" hidden={none || full}>
     <a href="/become-a-pc">{t('finder.becomePc')}</a>
   </li>
+  <li data-field="pc-run" hidden={!full}>
+    <a href="/become-a-pc">{t('finder.runForPc')}</a>
+  </li>
   <li>
-    <a href="/contact">{t('finder.contactPc')}</a>
+    <a href="/events">{t('finder.events')}</a>
   </li>
 </ul>
 <p>

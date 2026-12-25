@@ -2,8 +2,13 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
+import { precinctById } from '../lib/precinct-finder';
 
 const t = useTranslations(defaultLocale);
+// From the precinct finder's "Contact your precinct's PCs" (?precinct=0014): the message starts by naming the precinct, so a
+// volunteer can pass it to its PCs. Anything that isn't an LD8 precinct code is ignored.
+const precinct = precinctById(Astro.url.searchParams.get('precinct') ?? undefined);
+const message = precinct ? `${t('contact.pcMessage')} ${precinct.number} (${precinct.name}).\n\n` : '';
 ---
 
 <BaseLayout
@@ -49,7 +54,7 @@ const t = useTranslations(defaultLocale);
         {t('contact.message')}
         <span class="field__req">({t('contact.required')})</span>
       </label>
-      <textarea id="message" name="message" rows="6" required></textarea>
+      <textarea id="message" name="message" rows="6" required>{message}</textarea>
     </div>
 
     {/* <div class="cf-turnstile" data-sitekey="…"></div> */}
