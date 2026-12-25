@@ -28,12 +28,22 @@ function eveningIn(days: number): string {
   return d.toISOString();
 }
 
+// The photos the sample pages show: files in content/photos/, which test-server.ts puts in the test site's media storage.
+export const samplePhotos = ['papago-park.jpg', 'arizona-flag.jpg', 'arizona-capitol.jpg'] as const;
+
+// An image field's value as the admin saves it.
+function photo(file: (typeof samplePhotos)[number], alt: string, width: number, height: number) {
+  return { id: file, provider: 'local', alt, width, height, filename: file, mimeType: 'image/jpeg', meta: { storageKey: file } };
+}
+
 export const SAMPLE = {
   post: { slug: 'sample-announcement', title: 'Sample announcement' },
   event: { slug: 'sample-meeting', title: 'Sample monthly meeting' },
   pastEvent: { slug: 'sample-past-event', title: 'Sample past event' },
   document: { slug: 'sample-bylaws', title: 'Sample bylaws' },
   page: { slug: 'sample-resources', title: 'Sample resources' },
+  credit: 'Pat Example / Sample Photos',
+  homeAlt: 'A sample view of red buttes',
   about: { title: 'About the sample committee' },
   official: { title: 'Pat Example', office: 'Sample State Senator' },
 };
@@ -138,7 +148,32 @@ export const sampleContent = {
       data: { title: 'Draft official that must not show', office: 'Hidden', sort_order: 5 },
     },
   ],
+  // Voting Info and Become a PC have no entry, so their homepage cards show without a photo.
   pages: [
+    {
+      id: 'page-home',
+      slug: 'home',
+      status: 'published',
+      data: { title: 'Home', photo: photo('papago-park.jpg', SAMPLE.homeAlt, 1600, 1200), photo_credit: SAMPLE.credit },
+    },
+    {
+      id: 'page-get-involved',
+      slug: 'get-involved',
+      status: 'published',
+      data: {
+        title: 'Get Involved',
+        photo: photo('arizona-flag.jpg', 'Two sample flags', 1600, 1067),
+        photo_credit: 'Sam Sample / Sample Photos',
+        photo_credit_url: 'https://example.org/photo',
+        content: text('Made-up ways to help.'),
+      },
+    },
+    {
+      id: 'page-officials',
+      slug: 'officials',
+      status: 'published',
+      data: { title: 'Officials', photo: photo('arizona-capitol.jpg', 'A sample capitol', 1600, 800), photo_credit: SAMPLE.credit },
+    },
     {
       id: 'page-about',
       slug: 'about',

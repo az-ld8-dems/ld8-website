@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { sampleCalendar } from './sample-calendar.ts';
-import { sampleContent } from './sample-content.ts';
+import { sampleContent, samplePhotos } from './sample-content.ts';
 import { sampleGeocoder } from './sample-geocoder.ts';
 
 const root = new URL('../../', import.meta.url).pathname;
@@ -138,6 +138,14 @@ async function seed(state: string): Promise<void> {
   const seedFile = join(state, 'test-seed.json');
   await writeFile(seedFile, JSON.stringify({ ...siteSeed, content: sampleContent }));
   await promisify(execFile)(bin('emdash'), ['seed', seedFile, '--database', database, '--on-conflict', 'skip'], { cwd: root });
+  // The photos go into the local copy of the media bucket (cloudflare.config.ts), under the test's own state folder.
+  for (const file of samplePhotos) {
+    const object = ['r2', 'object', 'put', `azld8dems-media/${file}`, '--file', join(root, 'content', 'photos', file)];
+    await promisify(execFile)(bin('wrangler'), [...object, '--content-type', 'image/jpeg', '--local', '--persist-to', state], {
+      cwd: state,
+      env: { ...process.env, CF_SEND_TELEMETRY: 'false', WRANGLER_SEND_METRICS: 'false' },
+    });
+  }
 }
 
 // The feed is built when asked for, so its dates are relative to the moment the page is rendered.

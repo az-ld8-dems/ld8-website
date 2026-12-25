@@ -29,6 +29,7 @@ const MAP_COSTS: Loosened = { performance: 0.5, metrics: { 'total-blocking-time'
 const pages: { path: string; loosened?: Loosened }[] = [
   { path: '/' },
   { path: '/about' },
+  { path: '/get-involved' },
   { path: '/news' },
   { path: `/news/${SAMPLE.post.slug}` },
   { path: '/events' },

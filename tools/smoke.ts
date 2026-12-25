@@ -161,6 +161,32 @@ try {
   expect(where, await page.getByText(SAMPLE.post.title).isVisible(), 'the latest post is not listed');
   expect(where, (await page.getByText('Sample draft that must not show').count()) === 0, 'a draft post is listed');
   expect(where, (await page.getByText(CALENDAR.past).count()) === 0, 'a past event is listed');
+  // The photos: the headline's is described, a card's is decorative, a card with no photo is still there, and all are credited.
+  const hero = page.getByRole('img', { name: SAMPLE.homeAlt });
+  expect(where, (await hero.count()) === 1, 'the photo beside the headline is missing or has no alt text');
+  expect(where, (await page.locator('.photo-card').count()) === 3, 'not all three cards are shown');
+  expect(where, (await page.locator('.photo-card img[alt=""]').count()) === 1, 'the Get Involved card has no photo');
+  const credits = (await page.locator('.photo-credits').textContent())?.replace(/\s+/g, ' ').trim();
+  expect(where, credits === `Photos: ${SAMPLE.credit} · Sam Sample / Sample Photos`, `the photo credits read "${credits}"`);
+  for (const path of ['/', '/get-involved', '/officials']) {
+    await page.goto(`${base}${path}`);
+    for (const img of await page.getByRole('main').locator('img').all()) {
+      await img.scrollIntoViewIfNeeded();
+      const loaded = await img.evaluate((el: HTMLImageElement) =>
+        el.decode().then(
+          () => el.naturalWidth > 0,
+          () => false,
+        ),
+      );
+      expect(path, loaded, `the image ${await img.getAttribute('src')} did not load`);
+    }
+  }
+  const caption = page.locator('.page-photo figcaption');
+  expect('/officials', (await caption.textContent())?.includes(SAMPLE.credit) === true, 'the photo has no credit');
+  await page.goto(`${base}/home`);
+  expect('/home', new URL(page.url()).pathname === '/', 'the entry that holds the homepage photo has a page of its own');
+  await page.goto(`${base}/`);
+
   // Every internal link in the main navigation leads to a page that answers.
   const navLinks = await page.getByRole('navigation', { name: 'Primary' }).getByRole('link').all();
   for (const link of navLinks) {
