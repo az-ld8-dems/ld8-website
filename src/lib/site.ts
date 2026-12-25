@@ -6,7 +6,7 @@
  * The committee's inbox: shown in the footer, and where the contact form's messages go. Cloudflare only delivers to an address
  * verified in its dashboard (README → Contact form), so verify a new one before changing this.
  */
-export const CONTACT_ADDRESS = 'info@azld8dems.org';
+export const CONTACT_ADDRESS = 'azld8democrats@gmail.com';
 
 /**
  * Who the contact form's emails come from. Its domain must be set up for Email Sending in the site's Cloudflare account; the address
