@@ -1,8 +1,10 @@
 ---
-import { getLocaleFromUrl, useTranslations } from '../i18n/utils';
+import { footerNav } from '../i18n/nav';
+import { getLocaleFromUrl, localizedPath, useTranslations } from '../i18n/utils';
 import { CONTACT_ADDRESS } from '../lib/site';
 
-const t = useTranslations(getLocaleFromUrl(Astro.url));
+const locale = getLocaleFromUrl(Astro.url);
+const t = useTranslations(locale);
 const year = new Date().getFullYear();
 ---
 
@@ -12,6 +14,19 @@ const year = new Date().getFullYear();
       <h2 class="site-footer__heading">{t('site.name')}</h2>
       <p>{t('site.tagline')}</p>
     </div>
+
+    <nav aria-labelledby="footer-resources">
+      <h2 class="site-footer__heading" id="footer-resources">{t('footer.resourcesHeading')}</h2>
+      <ul class="site-footer__links" role="list">
+        {
+          footerNav.map((item) => (
+            <li>
+              <a href={localizedPath(item.path, locale)}>{t(item.key)}</a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
 
     <div>
       <h2 class="site-footer__heading">{t('footer.contactHeading')}</h2>
@@ -57,6 +72,13 @@ const year = new Date().getFullYear();
     line-height: 24px;
   }
 
+  .site-footer__links {
+    display: grid;
+    gap: var(--space-2xs);
+    margin: 0;
+    padding: 0;
+  }
+
   .site-footer a {
     color: var(--brand);
   }
@@ -81,7 +103,7 @@ const year = new Date().getFullYear();
 
   @media (min-width: 48em) {
     .site-footer__grid {
-      grid-template-columns: 2fr 1fr;
+      grid-template-columns: 2fr 1fr 1fr;
     }
   }
 </style>

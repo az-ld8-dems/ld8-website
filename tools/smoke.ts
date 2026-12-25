@@ -1,6 +1,6 @@
 // Smoke test: drives the built site in a real browser against a local Worker with made-up content (tools/lib/test-server.ts).
 // Checks that every page renders what the CMS and the calendar feed hold (and hides what they shouldn't: drafts, past and cancelled
-// events), that the navigation and the detail links work, and, on every page in light and dark and at phone and desktop width: no console errors, no failed requests,
+// events), that the navigation and the detail links work, that every page can be reached by clicking, and, on every page in light and dark and at phone and desktop width: no console errors, no failed requests,
 // nothing overflows sideways, exactly one h1, no <script> at all, and axe finds no violations.
 // Usage: [SMOKE_BROWSER=chromium|firefox|webkit] node tools/smoke.ts     (after `npm run build`)
 // Dev-only: needs `npx playwright install <browser>` once.
@@ -10,6 +10,7 @@ import { type Browser, type BrowserContext, chromium, firefox, type Page, webkit
 import type { PcSeatData } from '../src/lib/pc-seats.ts';
 import type { PrecinctData } from '../src/lib/precincts.ts';
 import { chromiumQuirks } from './lib/chromium-quirks.ts';
+import { crawl } from './lib/crawl.ts';
 import { firefoxQuirks } from './lib/firefox-quirks.ts';
 import { CALENDAR } from './lib/sample-calendar.ts';
 import { SAMPLE } from './lib/sample-content.ts';
@@ -100,8 +101,9 @@ function watch(page: Page, where: () => string, allowed: number[] = []): void {
   page.on('requestfailed', (r) => {
     const error = r.failure()?.errorText ?? '';
     // The precinct map loads its files after the page, and the browser fetches a font only when text first uses it, sometimes after
-    // the load event: leaving the page early cancels them (WebKit), and that is not a failure. A missing file still fails, with a 404.
-    if (/^\/(lib|tiles|fonts)\//.test(new URL(r.url()).pathname) && /aborted|cancel/i.test(error)) return;
+    // the load event, as Firefox does the tab icon: leaving the page early cancels them (WebKit, Firefox), and that is not a failure.
+    // A missing file still fails, with a 404.
+    if (/^\/(?:(?:lib|tiles|fonts)\/|favicon\.svg$)/.test(new URL(r.url()).pathname) && /aborted|cancel/i.test(error)) return;
     problem(where(), `request failed: ${r.url()} ${error}`);
   });
   page.on('response', (r) => {
@@ -196,6 +198,16 @@ try {
     expect(where, res.status() === 200, `nav link ${href} answered ${res.status()}`);
   }
 
+  // Every published page can be reached by clicking from the homepage, and no link on the way is broken. The exception is events entered
+  // in EmDash: the event lists come from the Google Calendar, so nothing on the site links to an event's own page.
+  where = 'crawl';
+  const { reached, unlinked, broken } = await crawl(base);
+  for (const path of ['/know-your-rights', `/${SAMPLE.page.slug}`, `/documents/${SAMPLE.document.slug}`]) {
+    expect(where, reached.includes(path), `did not reach ${path}`);
+  }
+  for (const path of unlinked) expect(where, path.startsWith('/events/'), `no page links to ${path}`);
+  for (const link of broken) problem(where, `the link to ${link.path} on ${link.from} answered ${link.status}`);
+
   where = 'skip link';
   await page.keyboard.press('Tab');
   const focused = await page.evaluate(() => document.activeElement?.getAttribute('href'));
@@ -229,7 +241,7 @@ try {
 
   where = 'voting info';
   await page.goto(`${base}/voting-info`);
-  await page.getByRole('link', { name: 'Find Your Precinct' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Find Your Precinct' }).click();
   await page.waitForURL('**/find-your-precinct');
 
   where = 'events';
@@ -307,7 +319,10 @@ try {
   expect(where, found.heading === `Your precinct: ${GEOCODER.precinctName}`, `the heading is "${found.heading}"`);
   expect(where, found.text.includes(GEOCODER.matched), 'the matched address is not shown');
   // "Become a PC", or "Become this precinct's PC" in the standout box when the precinct has none.
-  const become = await page.locator('a:visible', { hasText: /^Become (a PC|this precinct’s PC)$/ }).count();
+  const become = await page
+    .locator('main')
+    .locator('a:visible', { hasText: /^Become (a PC|this precinct’s PC)$/ })
+    .count();
   expect(where, become === 1, `${become} Become a PC links`);
   // The sample precinct is in CD1 (sample-content.ts): its representative is listed, CD4's is not, and everyone for all of LD8 is.
   const reps = await page.locator('.finder-officials li:visible a').allTextContents();
@@ -437,7 +452,7 @@ try {
     const full = p === pcFull;
     expect(where, (await mapPage.getByText(PC_FULL).isVisible()) === full, `the all-filled note shows: ${!full}`);
     expect(where, (await mapPage.getByRole('link', { name: 'Run for PC' }).isVisible()) === full, `Run for PC shows: ${!full}`);
-    const becomeShown = await mapPage.getByRole('link', { name: 'Become a PC', exact: true }).isVisible();
+    const becomeShown = await mapPage.getByRole('main').getByRole('link', { name: 'Become a PC', exact: true }).isVisible();
     expect(where, becomeShown === (p === pcSome), `Become a PC shows: ${becomeShown}`);
     const events = await mapPage.getByRole('link', { name: 'Come to one of our events' }).getAttribute('href');
     expect(where, events === '/events', `the events link goes to ${events}`);

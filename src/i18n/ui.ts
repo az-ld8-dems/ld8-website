@@ -22,8 +22,11 @@ export const ui = {
     'nav.documents': 'Documents',
     'nav.contact': 'Contact',
     'nav.donate': 'Donate',
+    'nav.knowYourRights': 'Know Your Rights',
+    'nav.protestGuidelines': 'Protest Guidelines',
 
     'footer.contactHeading': 'Contact',
+    'footer.resourcesHeading': 'Resources',
     'footer.followHeading': 'Follow us',
     'footer.rights': 'All rights reserved.',
     'footer.disclaimer': 'Paid for by the Arizona LD8 Democratic Committee. Not authorized by any candidate or candidate’s committee.',

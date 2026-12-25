@@ -17,6 +17,7 @@
     "test": "node tools/test-format.ts && node tools/test-files.ts && node tools/test-calendar.ts && node tools/test-precincts.ts && node tools/test-pc-seats.ts && node tools/test-geocode.ts && node tools/test-contact.ts && node tools/test-config.ts && node tools/test-tiles.ts && node tools/test-representatives.ts && node tools/test-map-updates.ts && node tools/test-fonts.ts && node tools/test-seed.ts && node tools/test-load-content.ts && node tools/test-lighthouse-budgets.ts",
     "content:load": "node tools/load-content.ts",
     "smoke": "node tools/smoke.ts",
+    "links": "node tools/links.ts",
     "lighthouse": "node tools/lighthouse.ts",
     "check": "biome ci --error-on-warnings",
     "lint": "biome lint",
