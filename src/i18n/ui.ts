@@ -68,6 +68,22 @@ export const ui = {
     'contact.trap': 'Leave this empty',
     'contact.pcMessage': 'I’d like to get in touch with the Democratic PCs in precinct',
 
+    'newsletter.title': 'Newsletter',
+    'newsletter.intro': 'Get LD8 news, meetings and volunteer opportunities by email. You can unsubscribe at any time.',
+    'newsletter.firstName': 'First name',
+    'newsletter.optional': 'optional',
+    'newsletter.emailHint': 'We’ll send you an email with a link to confirm.',
+    'newsletter.privacy': 'We use Mailchimp to send the newsletter, so it keeps your email address and your name if you give it.',
+    'newsletter.signUp': 'Sign up',
+    'newsletter.home': 'Sign up for the newsletter',
+    'newsletter.sentTitle': 'Check your email',
+    'newsletter.sent':
+      'If you’re not already on our list, we’ve sent you an email. Open it and follow the link to confirm: you’re not signed up until you do. If it doesn’t come in a few minutes, look in your spam folder or write to us at',
+    'newsletter.another': 'Sign up another address',
+    'newsletter.errorTitle': 'You’re not signed up yet',
+    'newsletter.error': 'We couldn’t sign up that address. Try again in a few minutes, or ask us to add you:',
+    'newsletter.limited': 'We’re getting a lot of signups right now. Try again in a minute, or ask us to add you:',
+
     'events.empty': 'No events on the calendar in the next two months.',
     'events.unavailable': 'The calendar couldn’t be loaded right now.',
     'events.allDay': 'All day',

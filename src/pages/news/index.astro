@@ -14,6 +14,7 @@ const posts = await listPosts();
   description="News and announcements from the Arizona LD8 Democratic Committee."
 >
   <h1>{t('nav.news')}</h1>
+  <p><a href="/newsletter">{t('newsletter.home')}</a></p>
 
   {
     posts.length === 0 ? (

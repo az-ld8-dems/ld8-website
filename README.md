@@ -54,11 +54,11 @@ run with one.) Local secrets go in `.env` ([`.env.example`](.env.example)).
 | ----------------- | --------------------------------------------- |
 | `npm run dev`     | Dev server (`workerd` via Vite plugin)        |
 | `npm run build`   | Production build to `.cloudflare/output/`     |
-| `npm run build:test` | The build the smoke test and Lighthouse run: production, plus the two addresses they point at made-up services (`cloudflare.config.ts`) |
+| `npm run build:test` | The build the smoke test and Lighthouse run: production, plus the three addresses they point at made-up services (`cloudflare.config.ts`) |
 | `npm run preview` | Build, then serve on the real Workers runtime |
 | `npm run deploy`  | Build, then `cf deploy --prebuilt`            |
 | `npm run typecheck` | `astro check` for the site, `tsc` for `tools/` |
-| `npm test`        | Unit tests: date formatting, PDF links, the calendar feed (recurring, moved and cancelled events), the precinct lookup and its data, the PC seat import, the address lookup, the contact form, the EmDash seed, the content files, Lighthouse budget rules |
+| `npm test`        | Unit tests: date formatting, PDF links, the calendar feed (recurring, moved and cancelled events), the precinct lookup and its data, the PC seat import, the address lookup, the contact form, the newsletter signup, the EmDash seed, the content files, Lighthouse budget rules |
 | `npm run check`   | Biome lint + format (warnings fail); `npm run fix` applies safe fixes |
 | `npm run smoke`   | Playwright through every page with axe, light/dark, phone/desktop (`SMOKE_BROWSER=firefox\|webkit` for the others) |
 | `npm run links -- --url …` | Crawls a running site from its homepage: lists published pages nothing links to, and broken links (the smoke test does the same with made-up content) |
@@ -235,6 +235,33 @@ After the deploy, send a message from the live page and check that it arrives (l
 you typed. If the page says the message wasn't sent, the Worker's logs have a line starting `[contact]` with Cloudflare's
 [error code](https://developers.cloudflare.com/email-service/api/send-emails/workers-api/).
 
+## Newsletter
+
+[`/newsletter`](src/pages/newsletter.astro) asks Mailchimp to add an address to the committee's audience
+([`src/lib/newsletter.ts`](src/lib/newsletter.ts)). Mailchimp emails the person a link to confirm, and only then are they on the list,
+so nobody can sign up someone else. Someone already on the list is left alone; someone who unsubscribed has to confirm again. The page
+says "Check your email" in each case, so it can't be used to look up who is on the list. The site stores nothing. It has the contact
+form's hidden field, and limits of its own in `cloudflare.config.ts`: 3 signups a minute from one visitor, 20 from everyone.
+
+**Set it up before merging.** A deploy stops while a secret named in `cloudflare.config.ts` has never been set.
+
+1. **Audience ID.** In Mailchimp, open the audience's settings and copy its **Audience ID** (letters and digits, not its name).
+2. **API key.** In Mailchimp, open your profile's **Extras > API keys** and create one named "LD8 website". Copy it whole: the end, like
+   `-us21`, says which Mailchimp server the account is on. It gives access to the whole account, so it goes nowhere but the command
+   below. It stops working if the person who made it is removed from the account.
+3. **Give both to the Worker.** Each command asks for the value:
+
+   ```bash
+   npx cf workers secrets update MAILCHIMP_API_KEY --worker azld8dems
+   npx cf workers secrets update MAILCHIMP_AUDIENCE_ID --worker azld8dems
+   ```
+
+After the deploy, sign up from the live page with an address that isn't on the list. Check that the email comes, that the contact turns
+from pending to subscribed in Mailchimp after its link, and how the email looks: its wording is Mailchimp's, edited there with the
+audience's signup forms. If the page says you're not signed up yet, the Worker's logs have a line starting `[newsletter]` with
+Mailchimp's [error](https://mailchimp.com/developer/marketing/docs/errors/). Mailchimp can refuse an address that unsubscribed, bounced
+or was permanently deleted; the page then gives the committee's address.
+
 ## Loading the starting content
 
 The pages, officials and documents carried over from the old site are files in
@@ -408,7 +435,7 @@ turn on EmDash's i18n for that locale. English URLs don't change.
 ## Not done yet
 
 - Precinct finder: the representatives for each district, and links to the finder from the other pages
-- Mailchimp newsletter signup (needs an API key from the Mailchimp admin)
+- News: a link to the newsletter's public archive in Mailchimp (needs its address)
 - Cloudflare Turnstile on the contact form, if spam gets past the hidden field and the limits
 - `public/_headers` with CSP / `X-Frame-Options` / etc.
 - A broken-link check

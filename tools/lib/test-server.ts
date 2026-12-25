@@ -1,9 +1,10 @@
-// Runs the site's test build (.cloudflare/output/, from `npm run build:test`: the production build, plus the two addresses below) with
+// Runs the site's test build (.cloudflare/output/, from `npm run build:test`: the production build, plus the three addresses below) with
 // `astro preview` on the local Workers runtime, with a database of its own (LD8_TEST_STATE, a temporary folder) filled with the site's
 // seed and made-up content (sample-content.ts), for the smoke test and Lighthouse. Nothing touches .cloudflare/state/ or Cloudflare.
 //
 // Events come from a made-up calendar feed (sample-calendar.ts), and addresses from a made-up geocoder (sample-geocoder.ts), both served
-// on a local port: CALENDAR_FEED_URL and GEOCODER_URL point the site at them.
+// on a local port, with a made-up Mailchimp (sample-mailchimp.ts): CALENDAR_FEED_URL, GEOCODER_URL and MAILCHIMP_URL point the site at
+// them.
 //
 // EmDash creates its tables on the first request, so the server is started once to make the database, stopped, seeded with the
 // `emdash seed` CLI (which writes the SQLite file the local D1 keeps), and started again.
@@ -19,6 +20,7 @@ import { promisify } from 'node:util';
 import { sampleCalendar } from './sample-calendar.ts';
 import { sampleContent, samplePhotos } from './sample-content.ts';
 import { sampleGeocoder } from './sample-geocoder.ts';
+import { MAILCHIMP, sampleMailchimp } from './sample-mailchimp.ts';
 
 const root = new URL('../../', import.meta.url).pathname;
 const bin = (name: string) => join(root, 'node_modules', '.bin', name);
@@ -30,14 +32,20 @@ export interface TestServer {
 }
 
 export async function startTestServer(): Promise<TestServer> {
-  // A production build doesn't declare the two addresses (cloudflare.config.ts), so the site would call the real services.
+  // A production build doesn't declare the three addresses (cloudflare.config.ts), so the site would call the real services.
   const mode = existsSync(output) ? JSON.parse(readFileSync(output, 'utf8')).buildContext?.mode : undefined;
   if (mode !== 'test') throw new Error(`no test build in .cloudflare/output/ (found ${mode ?? 'none'}): run \`npm run build:test\` first`);
   const state = await mkdtemp(join(tmpdir(), 'ld8-test-'));
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
   const feed = await serveFixtures();
-  const vars = { CALENDAR_FEED_URL: `${feed.url}/calendar.ics`, GEOCODER_URL: `${feed.url}/geocoder` };
+  const vars = {
+    CALENDAR_FEED_URL: `${feed.url}/calendar.ics`,
+    GEOCODER_URL: `${feed.url}/geocoder`,
+    MAILCHIMP_URL: `${feed.url}/mailchimp`,
+    MAILCHIMP_API_KEY: MAILCHIMP.apiKey,
+    MAILCHIMP_AUDIENCE_ID: MAILCHIMP.audienceId,
+  };
 
   let worker = startWorker(state, port, vars);
   try {
@@ -68,7 +76,7 @@ interface Worker {
   log(): string;
 }
 
-// The site's secrets come from the environment here (cloudflare.config.ts declares the two addresses in test mode). A `.dev.vars` file
+// The site's secrets come from the environment here (cloudflare.config.ts declares the three addresses in test mode). A `.dev.vars` file
 // in the project would replace the environment entirely, so the server refuses to start with one.
 function startWorker(state: string, port: number, vars: Record<string, string>): Worker {
   if (existsSync(join(root, '.dev.vars'))) throw new Error('.dev.vars would hide the test addresses from the site: move it aside');
@@ -150,8 +158,22 @@ async function seed(state: string): Promise<void> {
 
 // The feed is built when asked for, so its dates are relative to the moment the page is rendered.
 async function serveFixtures(): Promise<{ url: string; close(): Promise<void> }> {
-  const server = createHttpServer((req, res) => {
+  const mailchimp = sampleMailchimp();
+  const server = createHttpServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+    if (url.pathname.startsWith('/mailchimp/')) {
+      let sent = '';
+      for await (const chunk of req) sent += chunk;
+      const { status, body } = mailchimp.answer(
+        req.method ?? 'GET',
+        url.pathname.slice('/mailchimp'.length),
+        req.headers.authorization,
+        sent,
+      );
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(body));
+      return;
+    }
     if (url.pathname === '/geocoder') {
       const { status, body } = sampleGeocoder(url);
       res.writeHead(status, { 'content-type': 'application/json' });

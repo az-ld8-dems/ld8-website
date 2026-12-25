@@ -5,11 +5,12 @@
 import { bindings, defineConfig, triggers } from 'cf/config';
 
 // The smoke test and Lighthouse run a build made with `--mode test` (`npm run build:test`, tools/lib/test-server.ts), which points the
-// site at a made-up calendar feed and geocoder. Locally, a Worker only gets a value from the environment for a declared secret, so
-// these two are declared in that mode only: production never mentions them.
+// site at a made-up calendar feed, geocoder and Mailchimp. Locally, a Worker only gets a value from the environment for a declared secret, so
+// these three are declared in that mode only: production never mentions them.
 const testOnly = {
   CALENDAR_FEED_URL: bindings.secret(),
   GEOCODER_URL: bindings.secret(),
+  MAILCHIMP_URL: bindings.secret(),
 };
 
 export default defineConfig(({ mode }) => ({
@@ -48,6 +49,13 @@ export default defineConfig(({ mode }) => ({
       // separately in each of its locations, so they're approximate. A namespace is any number not used by another limiter in the account.
       CONTACT_VISITOR_LIMIT: bindings.rateLimit({ namespace: '8001', simple: { limit: 3, period: 60 } }),
       CONTACT_FORM_LIMIT: bindings.rateLimit({ namespace: '8002', simple: { limit: 20, period: 60 } }),
+      // The newsletter form (src/lib/newsletter.ts): the Mailchimp API key, and the ID of the audience people are added to. Set outside
+      // this file like the key above, and before deploying: a deploy stops when a declared secret has never been set.
+      MAILCHIMP_API_KEY: bindings.secret(),
+      MAILCHIMP_AUDIENCE_ID: bindings.secret(),
+      // Its limits, in signups a minute. Each one can send an email to whoever was typed in, so they're low.
+      NEWSLETTER_VISITOR_LIMIT: bindings.rateLimit({ namespace: '8003', simple: { limit: 3, period: 60 } }),
+      NEWSLETTER_FORM_LIMIT: bindings.rateLimit({ namespace: '8004', simple: { limit: 20, period: 60 } }),
       ...(mode === 'test' ? testOnly : {}),
     },
   },

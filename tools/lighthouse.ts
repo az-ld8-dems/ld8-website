@@ -38,6 +38,7 @@ const pages: { path: string; loosened?: Loosened }[] = [
   { path: '/documents' },
   { path: `/documents/${SAMPLE.document.slug}` },
   { path: '/contact' },
+  { path: '/newsletter' },
   { path: '/find-your-precinct', loosened: MAP_COSTS },
 ];
 
