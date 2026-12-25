@@ -51,6 +51,9 @@ export const ui = {
     'contact.invalidMessage': 'Type a message of up to 5,000 characters.',
     'contact.errorTitle': 'Your message wasn’t sent',
     'contact.error': 'Something went wrong on our side. What you typed is still below: try again in a few minutes, or email us at',
+    'contact.limitedTitle': 'Please wait a minute',
+    'contact.limited':
+      'We’re getting a lot of messages right now, so yours wasn’t sent. It’s still below: send it again in a minute, or email us at',
     'contact.trap': 'Leave this empty',
     'contact.pcMessage': 'I’d like to get in touch with the Democratic PCs in precinct',
 

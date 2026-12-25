@@ -21,7 +21,7 @@ let values = {
   message: precinct ? `${t('contact.pcMessage')} ${precinct.number} (${precinct.name}).\n\n` : '',
 };
 let invalid: ContactField[] = [];
-let failed = false;
+let notSent: 'limited' | 'error' | null = null;
 
 if (Astro.request.method === 'POST') {
   // Another website can't send the form through its visitors' browsers. EmDash turns off Astro's own check for this (checkOrigin).
@@ -29,15 +29,20 @@ if (Astro.request.method === 'POST') {
   // The answer can hold what the visitor typed.
   Astro.response.headers.set('Cache-Control', 'no-store');
   const form = await Astro.request.formData().catch(() => new FormData());
-  const result = await sendContact(form, env.CONTACT_EMAIL);
+  const result = await sendContact(form, {
+    email: env.CONTACT_EMAIL,
+    visitorLimit: env.CONTACT_VISITOR_LIMIT,
+    formLimit: env.CONTACT_FORM_LIMIT,
+    ip: Astro.request.headers.get('CF-Connecting-IP'),
+  });
   if (result.status === 'sent') return Astro.redirect('/contact?sent', 303);
   values = result.values;
   if (result.status === 'invalid') {
     invalid = result.fields;
     Astro.response.status = 400;
   } else {
-    failed = true;
-    Astro.response.status = 503;
+    notSent = result.status;
+    Astro.response.status = result.status === 'limited' ? 429 : 503;
   }
 }
 const sent = Astro.request.method === 'GET' && Astro.url.searchParams.has('sent');
@@ -47,7 +52,12 @@ const fixes = {
   email: t('contact.invalidEmail'),
   message: t('contact.invalidMessage'),
 } satisfies Record<ContactField, string>;
-const problemTitle = failed ? t('contact.errorTitle') : invalid.length > 0 ? t('contact.invalidTitle') : null;
+const problems = {
+  limited: { title: t('contact.limitedTitle'), text: t('contact.limited') },
+  error: { title: t('contact.errorTitle'), text: t('contact.error') },
+};
+const problem = notSent && problems[notSent];
+const problemTitle = problem?.title ?? (invalid.length > 0 ? t('contact.invalidTitle') : null);
 // The outcome comes first in the title: it's what a screen reader says when the page loads.
 const outcome = sent ? t('contact.sentTitle') : problemTitle;
 ---
@@ -74,9 +84,9 @@ const outcome = sent ? t('contact.sentTitle') : problemTitle;
         {problemTitle && (
           <section class="contact-problem" aria-labelledby="problem-title">
             <h2 id="problem-title">{problemTitle}</h2>
-            {failed && (
+            {problem && (
               <p>
-                {t('contact.error')} <a href={`mailto:${CONTACT_ADDRESS}`}>{CONTACT_ADDRESS}</a>.
+                {problem.text} <a href={`mailto:${CONTACT_ADDRESS}`}>{CONTACT_ADDRESS}</a>.
               </p>
             )}
             {invalid.length > 0 && (

@@ -496,6 +496,32 @@ try {
   });
   expect(where, crossSite.status === 403, `a form posted from another site answers ${crossSite.status}, not 403`);
   await badCtx.close();
+
+  // Too many messages from one visitor. The limiter's minutes follow the clock, so a new one can start once along the way: twice the
+  // limit and one more is always too many. The address is made up, so the messages sent above don't count.
+  where = 'contact: too many';
+  const manyCtx = await browser.newContext({ extraHTTPHeaders: { 'CF-Connecting-IP': '203.0.113.7' } });
+  const many = await manyCtx.newPage();
+  watch(many, () => where, [429]);
+  let status = 0;
+  for (let i = 0; i < 7 && status !== 429; i++) {
+    await many.goto(`${base}/contact`);
+    await many.getByLabel(/Your name/).fill('Sample Visitor');
+    await many.getByLabel(/Email address/).fill('visitor@example.com');
+    await many.getByLabel(/Message/).fill('A made-up message to keep.');
+    const [answer] = await Promise.all([
+      many.waitForResponse((r) => r.request().method() === 'POST'),
+      many.getByRole('button', { name: 'Send message' }).click(),
+    ]);
+    status = answer.status();
+    await many.getByRole('heading', { name: status === 429 ? 'Please wait a minute' : 'Message sent' }).waitFor();
+  }
+  expect(where, status === 429, `the last of 7 messages in a row answers ${status}, not 429`);
+  if (status === 429) {
+    expect(where, (await many.getByLabel(/Message/).inputValue()) === 'A made-up message to keep.', 'the message is not kept');
+    await check(many, where);
+  }
+  await manyCtx.close();
 } finally {
   await browser.close();
   await server.close();

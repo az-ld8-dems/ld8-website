@@ -8,6 +8,9 @@ declare module 'cloudflare:workers' {
     GEOCODER_URL?: string;
     /** Sends the contact form's messages to the committee's inbox. */
     CONTACT_EMAIL?: import('./lib/contact.ts').EmailBinding;
+    /** The contact form's rate limits: by visitor, and for everyone together. */
+    CONTACT_VISITOR_LIMIT?: import('./lib/contact.ts').RateLimiter;
+    CONTACT_FORM_LIMIT?: import('./lib/contact.ts').RateLimiter;
     /** The media bucket (EmDash's uploads); the precinct map's street-map file is kept in it too (src/lib/tiles.ts). */
     MEDIA?: import('./lib/tiles.ts').TileBucket;
   };

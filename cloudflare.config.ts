@@ -39,6 +39,10 @@ export default defineConfig(({ mode }) => ({
       // Set outside this file: in production with `cf workers secrets update EMDASH_ENCRYPTION_KEY --worker azld8dems`, and
       // locally in `.env`.
       EMDASH_ENCRYPTION_KEY: bindings.secret(),
+      // The contact form's limits, in messages a minute: from one visitor, and from everyone together. Cloudflare counts them
+      // separately in each of its locations, so they're approximate. A namespace is any number not used by another limiter in the account.
+      CONTACT_VISITOR_LIMIT: bindings.rateLimit({ namespace: '8001', simple: { limit: 3, period: 60 } }),
+      CONTACT_FORM_LIMIT: bindings.rateLimit({ namespace: '8002', simple: { limit: 20, period: 60 } }),
       ...(mode === 'test' ? testOnly : {}),
     },
   },

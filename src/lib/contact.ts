@@ -21,6 +21,22 @@ export interface EmailBinding {
   }): Promise<unknown>;
 }
 
+/** What the site uses of a Cloudflare rate limiter: https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/ */
+export interface RateLimiter {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
+/** What sending needs from the Worker (cloudflare.config.ts) and the request. */
+export interface ContactServices {
+  email: EmailBinding | undefined;
+  /** Counts messages by visitor, so one sender can't flood the inbox. */
+  visitorLimit: RateLimiter | undefined;
+  /** Counts everyone's messages together, for a flood from many addresses. */
+  formLimit: RateLimiter | undefined;
+  /** The visitor's IP address, from Cloudflare. Only the limiter gets it. */
+  ip: string | null;
+}
+
 export type ContactField = 'name' | 'email' | 'message';
 export type ContactValues = Record<ContactField, string>;
 
@@ -28,10 +44,12 @@ export type ContactResult =
   | { status: 'sent' }
   /** `fields` are the ones to fix, in the form's order. */
   | { status: 'invalid'; values: ContactValues; fields: ContactField[] }
+  /** Too many messages in the last minute, from this visitor or from everyone. */
+  | { status: 'limited'; values: ContactValues }
   | { status: 'error'; values: ContactValues };
 
 /** Checks a submitted form and sends it. Anything but 'sent' returns what was typed, so the form can keep it. */
-export async function sendContact(form: FormData, binding: EmailBinding | undefined): Promise<ContactResult> {
+export async function sendContact(form: FormData, services: ContactServices): Promise<ContactResult> {
   // One line each: a name or an address with a line break in it could otherwise add lines to the email's headers.
   const values: ContactValues = {
     name: oneLine(text(form, 'name')),
@@ -49,12 +67,22 @@ export async function sendContact(form: FormData, binding: EmailBinding | undefi
   if (values.message === '' || values.message.length > MAX_MESSAGE) fields.push('message');
   if (fields.length > 0) return { status: 'invalid', values, fields };
 
-  if (!binding) {
+  // The visitor's limit first, so one sender's refused messages don't use up everyone's.
+  if (!(await allowed(services.visitorLimit, visitorKey(services.ip)))) {
+    console.warn('[contact] a message was refused: too many from one visitor');
+    return { status: 'limited', values };
+  }
+  if (!(await allowed(services.formLimit, 'everyone'))) {
+    console.warn('[contact] a message was refused: too many from everyone');
+    return { status: 'limited', values };
+  }
+
+  if (!services.email) {
     console.error('[contact] the CONTACT_EMAIL binding is missing');
     return { status: 'error', values };
   }
   try {
-    await binding.send({
+    await services.email.send({
       to: CONTACT_ADDRESS,
       from: { email: CONTACT_SENDER, name: 'LD8 website' },
       // "Reply" in the inbox answers the visitor.
@@ -68,6 +96,36 @@ export async function sendContact(form: FormData, binding: EmailBinding | undefi
     console.error(`[contact] the message was not sent (${errorCode(error)})`);
     return { status: 'error', values };
   }
+}
+
+/** Whether a limiter lets one more through. With no limiter or key, or a limiter that fails, it does: a real message matters more. */
+async function allowed(limiter: RateLimiter | undefined, key: string | null): Promise<boolean> {
+  if (!limiter || key === null) return true;
+  try {
+    return (await limiter.limit({ key })).success;
+  } catch (error) {
+    console.error(`[contact] a rate limiter failed (${errorCode(error)})`);
+    return true;
+  }
+}
+
+/**
+ * Who a message counts against: the IP address. For IPv6, its first four groups (a /64), since one connection usually has all the
+ * addresses under them.
+ */
+export function visitorKey(ip: string | null): string | null {
+  if (!ip) return null;
+  if (!ip.includes(':') || ip.includes('.')) return ip;
+  const [start = '', end] = ip.toLowerCase().split('::');
+  const before = start === '' ? [] : start.split(':');
+  const after = end ? end.split(':') : [];
+  // "::" stands for the zero groups left out.
+  const zeros = end === undefined ? 0 : Math.max(0, 8 - before.length - after.length);
+  const groups = [...before, ...Array.from({ length: zeros }, () => '0'), ...after];
+  return groups
+    .slice(0, 4)
+    .map((group) => group.replace(/^0+(?=.)/, ''))
+    .join(':');
 }
 
 /** One @, no spaces or brackets, and a dot in the domain. Only a reply can prove an address works. */

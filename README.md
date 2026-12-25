@@ -210,7 +210,9 @@ names. Once [`pc-seats-reminder.yml`](ci-proposed/pc-seats-reminder.yml) is in `
 
 [`/contact`](src/pages/contact.astro) emails each message to the committee's inbox through Cloudflare
 ([`src/lib/contact.ts`](src/lib/contact.ts), the `CONTACT_EMAIL` binding in [`cloudflare.config.ts`](cloudflare.config.ts)). "Reply"
-answers the visitor. The site doesn't store messages or log what's in them. A hidden field catches simple spam scripts. The inbox
+answers the visitor. The site doesn't store messages or log what's in them. A hidden field catches simple spam scripts, and
+each visitor (by IP address, which the site doesn't store) can send 3 messages a minute, everyone together 20: past that, the page asks
+to wait a minute and keeps the message. The limits are in `cloudflare.config.ts`. The inbox
 (`CONTACT_ADDRESS`, also shown in the footer) and the sender (`CONTACT_SENDER`) are in [`src/lib/site.ts`](src/lib/site.ts). Local
 runs and the tests only pretend to send.
 
@@ -368,7 +370,7 @@ turn on EmDash's i18n for that locale. English URLs don't change.
 
 - Precinct finder: the representatives for each district, and links to the finder from the other pages
 - Mailchimp newsletter signup (needs an API key from the Mailchimp admin)
-- Cloudflare Turnstile on the contact form, if spam gets past the hidden field
+- Cloudflare Turnstile on the contact form, if spam gets past the hidden field and the limits
 - Officials' photos on `/officials`
 - `public/_headers` with CSP / `X-Frame-Options` / etc.
 - A broken-link check

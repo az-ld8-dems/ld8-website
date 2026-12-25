@@ -1,7 +1,16 @@
 // Checks the contact form's sending (src/lib/contact.ts) with a made-up email binding: what's sent and to whom, what's refused, that
 // what was typed comes back after a failure, and that nothing logged holds any of it.
 import assert from 'node:assert/strict';
-import { type EmailBinding, MAX_MESSAGE, MAX_NAME, sendContact, TRAP_FIELD } from '../src/lib/contact.ts';
+import {
+  type ContactServices,
+  type EmailBinding,
+  MAX_MESSAGE,
+  MAX_NAME,
+  type RateLimiter,
+  sendContact,
+  TRAP_FIELD,
+  visitorKey,
+} from '../src/lib/contact.ts';
 import { CONTACT_ADDRESS, CONTACT_SENDER } from '../src/lib/site.ts';
 
 const logged: string[] = [];
@@ -24,6 +33,13 @@ const failing = (error: unknown): EmailBinding => ({
     throw error;
   },
 });
+const using = (email: EmailBinding | undefined, more: Partial<ContactServices> = {}): ContactServices => ({
+  email,
+  visitorLimit: undefined,
+  formLimit: undefined,
+  ip: null,
+  ...more,
+});
 const good = { name: 'Sample Visitor', email: 'visitor@example.com', message: 'A made-up message.\r\nSecond line.' };
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -32,7 +48,7 @@ const form = (fields: Record<string, string>) => {
 };
 
 // ---- a good message
-assert.deepEqual(await sendContact(form(good), working), { status: 'sent' });
+assert.deepEqual(await sendContact(form(good), using(working)), { status: 'sent' });
 const [email] = outbox.splice(0);
 assert.ok(email);
 assert.equal(email.to, CONTACT_ADDRESS);
@@ -43,14 +59,14 @@ assert.ok(email.text.startsWith('A made-up message.\nSecond line.\n'), 'the mess
 assert.ok(email.text.includes('Sample Visitor <visitor@example.com>'), 'who it is from, in the text too');
 
 // A line break can't reach the headers.
-await sendContact(form({ ...good, name: 'Sample\r\nBcc: other@example.com' }), working);
+await sendContact(form({ ...good, name: 'Sample\r\nBcc: other@example.com' }), using(working));
 const [folded] = outbox.splice(0);
 assert.equal(folded?.subject, 'Website message from Sample Bcc: other@example.com');
 assert.equal(folded?.replyTo.name, 'Sample Bcc: other@example.com');
 
 // ---- refused, and not sent
 const refused = async (change: Record<string, string>) => {
-  const result = await sendContact(form({ ...good, ...change }), working);
+  const result = await sendContact(form({ ...good, ...change }), using(working));
   return result.status === 'invalid' ? result.fields : result.status;
 };
 assert.deepEqual(await refused({ name: '  ' }), ['name']);
@@ -67,7 +83,7 @@ for (const address of [
   '<a@example.com>',
 ])
   assert.deepEqual(await refused({ email: address }), ['email'], address);
-assert.deepEqual(await sendContact(new FormData(), working), {
+assert.deepEqual(await sendContact(new FormData(), using(working)), {
   status: 'invalid',
   values: { name: '', email: '', message: '' },
   fields: ['name', 'email', 'message'],
@@ -75,20 +91,57 @@ assert.deepEqual(await sendContact(new FormData(), working), {
 assert.equal(outbox.length, 0, 'nothing refused was sent');
 
 // ---- the hidden field: looks sent, isn't
-assert.deepEqual(await sendContact(form({ ...good, [TRAP_FIELD]: 'spam' }), working), { status: 'sent' });
+assert.deepEqual(await sendContact(form({ ...good, [TRAP_FIELD]: 'spam' }), using(working)), { status: 'sent' });
 assert.equal(outbox.length, 0);
 
 // ---- failures keep what was typed
 const kept = { status: 'error', values: { ...good, message: 'A made-up message.\nSecond line.' } };
 const refusal = Object.assign(new Error(`could not send for ${good.email}`), { code: 'E_RECIPIENT_NOT_ALLOWED' });
-assert.deepEqual(await sendContact(form(good), failing(refusal)), kept);
+assert.deepEqual(await sendContact(form(good), using(failing(refusal))), kept);
 assert.ok(logged.at(-1)?.includes('E_RECIPIENT_NOT_ALLOWED'), "Cloudflare's code is logged");
-assert.deepEqual(await sendContact(form(good), failing(new TypeError(good.email))), kept);
-assert.deepEqual(await sendContact(form(good), undefined), kept, 'no binding');
+assert.deepEqual(await sendContact(form(good), using(failing(new TypeError(good.email)))), kept);
+assert.deepEqual(await sendContact(form(good), using(undefined)), kept, 'no binding');
 
-assert.equal(logged.length, 4);
+// ---- the limits
+const limiter = (max: number) => {
+  const counts = new Map<string, number>();
+  const limit: RateLimiter['limit'] = async ({ key }) => {
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    return { success: (counts.get(key) ?? 0) <= max };
+  };
+  return { counts, limit };
+};
+const visitorLimit = limiter(2);
+const formLimit = limiter(3);
+const from = (ip: string | null) => sendContact(form(good), using(working, { visitorLimit, formLimit, ip }));
+await sendContact(form({ ...good, email: '' }), using(working, { visitorLimit, formLimit, ip: '192.0.2.1' }));
+assert.equal(visitorLimit.counts.size, 0, "a form to fix doesn't count");
+assert.equal((await from('192.0.2.1')).status, 'sent');
+assert.equal((await from('192.0.2.1')).status, 'sent');
+assert.deepEqual(await from('192.0.2.1'), { ...kept, status: 'limited' }, 'the third from one visitor waits, and keeps its text');
+assert.equal(formLimit.counts.get('everyone'), 2, "a visitor's refused message doesn't use up everyone's");
+assert.equal((await from('192.0.2.2')).status, 'sent', 'another visitor is not held up');
+assert.equal((await from('192.0.2.3')).status, 'limited', 'too many from everyone');
+assert.equal((await from(null)).status, 'limited', 'no IP address: still counted with everyone');
+assert.equal(outbox.splice(0).length, 3, 'only the allowed ones were sent');
+const broken: RateLimiter = {
+  async limit() {
+    throw new Error('192.0.2.1');
+  },
+};
+const despite = await sendContact(form(good), using(working, { visitorLimit: broken, formLimit: broken, ip: '192.0.2.1' }));
+assert.equal(despite.status, 'sent', "a broken limiter doesn't stop a message");
+
+assert.equal(visitorKey('192.0.2.1'), '192.0.2.1');
+assert.equal(visitorKey('2001:db8:1:2:3:4:5:6'), '2001:db8:1:2');
+assert.equal(visitorKey('2001:0DB8:0001:0002::9'), '2001:db8:1:2', 'however it is written');
+assert.equal(visitorKey('2001:db8::1'), '2001:db8:0:0');
+assert.equal(visitorKey('::1'), '0:0:0:0');
+assert.equal(visitorKey(null), null);
+
+assert.equal(logged.length, 9);
 assert.ok(
-  logged.every((line) => !/visitor|sample|made-up/i.test(line)),
-  `a log line holds the message: ${logged.join(' | ')}`,
+  logged.every((line) => !/visitor@|sample|made-up|192\.0\.2/i.test(line)),
+  `a log line holds the message or an IP address: ${logged.join(' | ')}`,
 );
 process.stdout.write('test-contact: ok\n');
