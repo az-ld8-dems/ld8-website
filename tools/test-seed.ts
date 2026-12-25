@@ -32,7 +32,7 @@ const used: Record<string, string[]> = {
   events: ['title', 'event_type', 'starts_at', 'ends_at', 'location_name', 'location_address', 'link', 'content'],
   documents: ['title', 'category', 'document_date', 'excerpt', 'pdf', 'content'],
   officials: ['title', 'office', 'congressional_district', 'sort_order', 'photo', 'links', 'content'],
-  pages: ['title', 'excerpt', 'content'],
+  pages: ['title', 'excerpt', 'photo', 'photo_credit', 'photo_credit_url', 'content'],
 };
 const seed: { collections: { slug: string; fields: { slug: string }[] }[] } = JSON.parse(readFileSync(seedPath, 'utf8'));
 for (const [collection, fields] of Object.entries(used)) {

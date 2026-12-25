@@ -1,0 +1,49 @@
+---
+/** The photo at the top of a page, with a small credit under it. Renders nothing when the page's entry has no photo. */
+import { Image } from 'emdash/ui';
+import type { Page } from '../../emdash-env';
+import { defaultLocale } from '../i18n/config';
+import { useTranslations } from '../i18n/utils';
+import { heightAt } from '../lib/photo';
+import PhotoCredit from './PhotoCredit.astro';
+
+interface Props {
+  page: { data: Pick<Page, 'photo' | 'photo_credit' | 'photo_credit_url'> } | null;
+}
+
+const t = useTranslations(defaultLocale);
+const { page } = Astro.props;
+const photo = page?.data.photo;
+---
+
+{
+  photo && (
+    <figure class="page-photo">
+      <Image class="page-photo__image" image={photo} width={672} height={heightAt(photo, 672)} priority />
+      {page.data.photo_credit && (
+        <figcaption>
+          {t('photo.credit')} <PhotoCredit page={page} />
+        </figcaption>
+      )}
+    </figure>
+  )
+}
+
+<style>
+  .page-photo {
+    margin: var(--space-md) 0 var(--space-lg);
+  }
+  /* A tall photo is cropped to a band (around its focal point, set in the media library) rather than pushing the text away. */
+  .page-photo :global(.page-photo__image) {
+    width: 100%;
+    max-height: 21rem;
+    object-fit: cover;
+    border-radius: var(--radius);
+  }
+  .page-photo figcaption {
+    margin-top: var(--space-2xs);
+    color: var(--muted);
+    font-size: var(--text-small);
+    line-height: var(--line-small);
+  }
+</style>

@@ -5,11 +5,13 @@
 //
 // content/<collection>/<slug>.md: a front matter block (`key: value` lines; for officials, `links:` then `  - Label | https://…`),
 // then the body in Markdown, which EmDash turns into rich text. A document's `pdf:` is the address of its PDF: it is downloaded
-// once into .cache/content-files/ and uploaded to the media library; so is an official's `photo:` (its alt text is their name).
+// once into .cache/content-files/ and uploaded to the media library; so is an official's `photo:` (its alt text is their name). A page's
+// `photo:` is a file in content/photos/, with `photo_alt:` and, for the credit, `photo_credit:` and `photo_credit_url:`.
 // `draft: true` loads an entry unpublished.
 //
 // Entries that already exist are left alone, so running this again never overwrites edits made in the admin. --update overwrites
-// them with the files' content (and pending drafts become the files' content too). --dry-run shows what would happen.
+// them with the files' content (and pending drafts become the files' content too). --photos adds only the photo and its credit to
+// existing pages that have no photo yet, and changes nothing else in them. --dry-run shows what would happen.
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
@@ -25,13 +27,20 @@ const { values: args } = parseArgs({
   options: {
     url: { type: 'string' },
     update: { type: 'boolean', default: false },
+    photos: { type: 'boolean', default: false },
     'dry-run': { type: 'boolean', default: false },
     only: { type: 'string' },
   },
 });
 const url = args.url || process.env.EMDASH_URL;
 if (!url) {
-  console.error('usage: npm run content:load -- --url https://your-site [--update] [--dry-run] [--only officials | pages/about]');
+  console.error(
+    'usage: npm run content:load -- --url https://your-site [--update | --photos] [--dry-run] [--only officials | pages/about]',
+  );
+  process.exit(2);
+}
+if (args.update && args.photos) {
+  console.error('--update and --photos are alternatives: --update already loads the photos');
   process.exit(2);
 }
 
@@ -63,6 +72,10 @@ if (summary.failed > 0) process.exit(1);
 async function load(entry: Entry): Promise<void> {
   const name = `${entry.collection}/${entry.slug}`;
   const existing = await getEntry(entry.collection, entry.slug);
+  if (existing && args.photos && entry.collection === 'pages' && entry.photo && !existing.data.photo) {
+    await addPhoto(entry, entry.photo, existing);
+    return;
+  }
   if (existing && !args.update) {
     summary.skipped++;
     console.log(`· ${name}: already there, skipped`);
@@ -77,7 +90,7 @@ async function load(entry: Entry): Promise<void> {
 
   const data = { ...entry.data };
   if (entry.pdf) data.pdf = await pdfValue(entry.pdf, existing?.data.pdf);
-  if (entry.photo) data.photo = await photoValue(entry.photo, String(entry.data.title ?? ''), existing?.data.photo);
+  if (entry.photo) data.photo = await photoValue(entry.photo, entry.photoAlt ?? String(entry.data.title ?? ''), existing?.data.photo);
   const dataFile = join(tmp, `${entry.collection}-${entry.slug}.json`);
   await writeFile(dataFile, JSON.stringify(data));
   const draft = entry.draft ? ['--draft'] : [];
@@ -92,12 +105,45 @@ async function load(entry: Entry): Promise<void> {
   }
 }
 
-async function getEntry(collection: Collection, slug: string): Promise<{ rev: string; data: Record<string, unknown> } | null> {
+/** Adds a page's photo and credit to an existing entry, leaving its other fields as they are in the admin. */
+async function addPhoto(entry: Entry, photo: string, existing: Existing): Promise<void> {
+  const name = `${entry.collection}/${entry.slug}`;
+  // Saving publishes the entry's whole draft, so one with edits waiting, or never published, only gets the photo in its draft.
+  const draft = !existing.published || existing.pendingEdits;
+  if (args['dry-run']) {
+    summary.updated++;
+    console.log(`↻ ${name}: would add the photo${draft ? ' (to its draft)' : ''}`);
+    return;
+  }
+  const data: Record<string, unknown> = { photo: await photoValue(photo, entry.photoAlt ?? '', undefined) };
+  for (const key of ['photo_credit', 'photo_credit_url']) if (entry.data[key]) data[key] = entry.data[key];
+  const dataFile = join(tmp, `${entry.collection}-${entry.slug}-photo.json`);
+  await writeFile(dataFile, JSON.stringify(data));
+  const command = ['content', 'update', entry.collection, entry.slug, '--rev', existing.rev, '--file', dataFile];
+  await emdash(draft ? [...command, '--draft'] : command);
+  summary.updated++;
+  console.log(`↻ ${name}: photo added${draft ? ' to its draft: publish it in the admin' : ''}`);
+}
+
+interface Existing {
+  rev: string;
+  data: Record<string, unknown>;
+  published: boolean;
+  /** Edits saved in the admin and not published yet. */
+  pendingEdits: boolean;
+}
+
+async function getEntry(collection: Collection, slug: string): Promise<Existing | null> {
   try {
     const out = await emdash(['content', 'get', collection, slug, '--raw', '--json']);
-    const item = JSON.parse(out) as { _rev?: unknown; data?: unknown };
+    const item = JSON.parse(out) as Record<string, unknown>;
     if (typeof item._rev !== 'string' || !isRecord(item.data)) throw new Error(`unexpected answer for ${collection}/${slug}`);
-    return { rev: item._rev, data: item.data };
+    return {
+      rev: item._rev,
+      data: item.data,
+      published: item.status === 'published',
+      pendingEdits: Boolean(item.draftRevisionId) && item.draftRevisionId !== item.liveRevisionId,
+    };
   } catch (error) {
     if (error instanceof Error && /not found/i.test(error.message)) return null;
     throw error;
@@ -115,7 +161,7 @@ async function pdfValue(source: string, current: unknown): Promise<Record<string
 
 /** An image field's value, in the shape the admin saves; reuses the entry's current image when it's the same file. */
 async function photoValue(source: string, alt: string, current: unknown): Promise<Record<string, unknown>> {
-  const local = await download(source, 'image/');
+  const local = /^https?:/.test(source) ? await download(source, 'image/') : join(root, 'content', 'photos', source);
   if (isRecord(current) && current.filename === basename(local)) return current;
   const { id, filename, mimeType, storageKey, width, height } = await upload(local, alt);
   return { id, provider: 'local', alt, width, height, filename, mimeType, meta: { storageKey } };

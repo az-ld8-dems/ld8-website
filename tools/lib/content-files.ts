@@ -11,8 +11,10 @@ export interface Entry {
   draft: boolean;
   /** The address of the document's PDF, to download and upload to the media library. */
   pdf: string | null;
-  /** The address of an official's photo, to download and upload to the media library. */
+  /** A photo to upload to the media library: a file in content/photos/, or an address to download it from. */
   photo: string | null;
+  /** What the photo shows, for people who can't see it. An official's photo has none here: it is their name. */
+  photoAlt: string | null;
   /** The entry's fields, with the body (Markdown) as `content`. */
   data: Record<string, unknown>;
 }
@@ -27,6 +29,7 @@ export function parseEntry(collection: Collection, slug: string, text: string): 
   let draft = false;
   let pdf: string | null = null;
   let photo: string | null = null;
+  let photoAlt: string | null = null;
   let inLinks = false;
   for (const line of head.split('\n')) {
     const item = /^\s+-\s+(.+?)\s+\|\s+(\S+)$/.exec(line);
@@ -42,11 +45,12 @@ export function parseEntry(collection: Collection, slug: string, text: string): 
     if (key === 'draft') draft = value === 'true';
     else if (key === 'pdf') pdf = value;
     else if (key === 'photo') photo = value;
+    else if (key === 'photo_alt') photoAlt = value;
     else if (key === 'sort_order' || key === 'congressional_district') data[key] = Number(value);
     else data[key] = value;
   }
   if (links.length > 0) data.links = links;
   const content = body.replace(/<!--[\s\S]*?-->\n?/g, '').trim();
   if (content) data.content = content;
-  return { collection, slug, draft, pdf, photo, data };
+  return { collection, slug, draft, pdf, photo, photoAlt, data };
 }

@@ -1,6 +1,10 @@
 ---
 title: Become a Precinct Committee Person
 excerpt: What precincts and Precinct Committee Persons (PCs) are, what PCs do for the Democratic Party, and how to become one in LD8.
+photo: phoenix-neighborhood.jpg
+photo_alt: A Phoenix-area neighborhood seen from above, with mountains on the horizon
+photo_credit: Yashas Tayal / Unsplash
+photo_credit_url: https://unsplash.com/photos/djqSXWnCpq8
 ---
 You can make a big difference!
 

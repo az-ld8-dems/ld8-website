@@ -1,0 +1,13 @@
+---
+/** A photo's credit from its Pages entry, linked when the entry has a link. */
+import type { Page } from '../../emdash-env';
+
+interface Props {
+  page: { data: Pick<Page, 'photo_credit' | 'photo_credit_url'> } | null;
+}
+
+const credit = Astro.props.page?.data.photo_credit;
+const url = Astro.props.page?.data.photo_credit_url;
+---
+
+{credit && (url ? <a href={url}>{credit}</a> : credit)}

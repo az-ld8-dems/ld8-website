@@ -1,6 +1,6 @@
 // Checks the content loader's file format (tools/load-content.ts) and that every file in content/ reads and fits the site's seed.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseEntry } from './lib/content-files.ts';
 
@@ -17,6 +17,7 @@ assert.deepEqual(official, {
   draft: false,
   pdf: null,
   photo: 'https://example.org/pat.jpg',
+  photoAlt: null,
   data: {
     title: 'Pat Example',
     office: 'Sample Senator',
@@ -36,6 +37,11 @@ const page = parseEntry(
 );
 assert.equal(page.draft, true);
 assert.deepEqual(page.data, { title: 'Sample: a page', content: '## Heading\n\nText with a | bar.' });
+
+const withPhoto = parseEntry('pages', 'p', '---\ntitle: P\nphoto: p.jpg\nphoto_alt: A made-up view\nphoto_credit: Pat Example\n---\n');
+assert.equal(withPhoto.photo, 'p.jpg');
+assert.equal(withPhoto.photoAlt, 'A made-up view');
+assert.deepEqual(withPhoto.data, { title: 'P', photo_credit: 'Pat Example' }, 'the photo and its alt text are not fields of their own');
 
 const doc = parseEntry('documents', 'd', '---\ntitle: D\ncategory: minutes\npdf: https://example.org/d.pdf\n---\n');
 assert.equal(doc.pdf, 'https://example.org/d.pdf');
@@ -61,7 +67,7 @@ for (const collection of ['pages', 'officials', 'documents'] as const) {
     const where = `content/${collection}/${file}`;
     assert.ok(entry.data.title, `${where} has no title`);
     assert.ok(!/^["'].*["']$/.test(String(entry.data.title)), `${where}: the title is in quotes, which would show on the site`);
-    if (collection !== 'officials') assert.ok(entry.data.content || entry.pdf, `${where} has no body and no PDF`);
+    if (collection !== 'officials') assert.ok(entry.data.content || entry.pdf || entry.photo, `${where} has no body, PDF or photo`);
     for (const [key, value] of Object.entries(entry.data)) {
       const field = fields.find((f) => f.slug === key);
       assert.ok(field, `${where}: "${key}" is not a field of ${collection}`);
@@ -78,7 +84,12 @@ for (const collection of ['pages', 'officials', 'documents'] as const) {
       );
     }
     if (entry.pdf) assert.match(entry.pdf, /^https:\/\/\S+\.pdf$/, `${where}: pdf is not a PDF address`);
-    if (entry.photo) assert.match(entry.photo, /^https:\/\/\S+\.(jpe?g|png|webp)$/, `${where}: photo is not an image address`);
+    if (entry.photo && collection === 'pages') {
+      assert.ok(existsSync(join(root, 'content', 'photos', entry.photo)), `${where}: content/photos/${entry.photo} doesn't exist`);
+      assert.ok(entry.photoAlt, `${where}: the photo has no photo_alt`);
+    } else if (entry.photo) {
+      assert.match(entry.photo, /^https:\/\/\S+\.(jpe?g|png|webp)$/, `${where}: photo is not an image address`);
+    }
     count++;
   }
 }

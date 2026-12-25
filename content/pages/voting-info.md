@@ -1,6 +1,10 @@
 ---
 title: Voting Info
 excerpt: How to register, vote by mail, find your polling place and district, and make your voice heard at the Arizona Legislature.
+photo: i-voted-sticker.jpg
+photo_alt: A hand holding out an Arizona “I Voted” sticker on one fingertip
+photo_credit: Phillip Goldsberry / Unsplash
+photo_credit_url: https://unsplash.com/photos/GidItEeb_24
 ---
 Stay informed, exercise your right to vote.
 

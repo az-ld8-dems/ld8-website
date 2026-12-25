@@ -6,6 +6,7 @@
 import { PortableText } from 'emdash/ui';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getPage } from '../lib/content';
+import PagePhoto from './PagePhoto.astro';
 
 interface Props {
   slug: string;
@@ -21,6 +22,7 @@ const title = page?.data.title || fallbackTitle;
 
 <BaseLayout title={title} description={page?.data.excerpt || fallbackDescription} narrow>
   <h1>{title}</h1>
+  <PagePhoto page={page} />
   <slot name="before" />
   {
     page?.data.content ? (

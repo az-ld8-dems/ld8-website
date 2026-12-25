@@ -1,28 +1,64 @@
 ---
+import { Image } from 'emdash/ui';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
 import CalendarEvents from '../components/CalendarEvents.astro';
+import PhotoCredit from '../components/PhotoCredit.astro';
 import { listCalendarEvents } from '../lib/calendar';
-import { listPosts } from '../lib/content';
+import { getPage, listPosts } from '../lib/content';
+import { heightAt } from '../lib/photo';
 
 const t = useTranslations(defaultLocale);
 
-const [latestPosts, nextEvents] = await Promise.all([
+// Photos come from Pages entries: "home" for the one beside the headline, and each card's own page. A card without one is just text.
+const [latestPosts, nextEvents, home, getInvolved, votingInfo, becomePc] = await Promise.all([
   listPosts(undefined, 3),
   listCalendarEvents(3),
+  getPage('home'),
+  getPage('get-involved'),
+  getPage('voting-info'),
+  getPage('become-a-pc'),
 ]);
+const hero = home?.data.photo;
+const cards = [
+  { href: '/get-involved', title: t('nav.getInvolved'), text: t('home.getInvolved'), page: getInvolved },
+  { href: '/voting-info', title: t('nav.votingInfo'), text: t('home.votingInfo'), page: votingInfo },
+  { href: '/become-a-pc', title: t('finder.becomePc'), text: t('home.becomePc'), page: becomePc },
+];
+const credited = [home, ...cards.map((c) => c.page)].filter((p) => p?.data.photo && p.data.photo_credit);
 ---
 
 <BaseLayout title={t('site.name')} description={t('site.tagline')}>
-  <section class="hero">
-    <h1>{t('site.name')}</h1>
-    <p class="lead">{t('site.tagline')}</p>
-    {/* Donate, the page's one accent ask, is in the header; this is the primary next step. */}
-    <p class="hero__actions">
-      <a class="button" href="/get-involved">{t('nav.getInvolved')}</a>
-      <a class="button button--ghost" href="/find-your-precinct">{t('finder.title')}</a>
-    </p>
+  <section class:list={['hero', { 'hero--photo': hero }]}>
+    <div>
+      <h1>{t('site.name')}</h1>
+      <p class="lead">{t('site.tagline')}</p>
+      {/* Donate, the page's one accent ask, is in the header; this is the primary next step. */}
+      <p class="hero__actions">
+        <a class="button" href="/get-involved">{t('nav.getInvolved')}</a>
+        <a class="button button--ghost" href="/find-your-precinct">{t('finder.title')}</a>
+      </p>
+    </div>
+    {hero && <Image class="hero__photo" image={hero} width={640} height={heightAt(hero, 640)} priority />}
+  </section>
+
+  <section aria-labelledby="start-heading">
+    <h2 id="start-heading">{t('home.startHere')}</h2>
+    <ul role="list" class="card-list">
+      {
+        cards.map(({ href, title, text, page }) => (
+          <li class="card photo-card">
+            {/* The heading beside it says what the card is, so the photo is decorative here. */}
+            {page?.data.photo && (
+              <Image class="photo-card__photo" image={page.data.photo} alt="" width={640} height={heightAt(page.data.photo, 640)} />
+            )}
+            <h3><a href={href}>{title}</a></h3>
+            <p>{text}</p>
+          </li>
+        ))
+      }
+    </ul>
   </section>
 
   <section aria-labelledby="events-heading">
@@ -49,6 +85,20 @@ const [latestPosts, nextEvents] = await Promise.all([
     }
     <p><a href="/news">{t('action.viewAll')} →</a></p>
   </section>
+
+  {
+    credited.length > 0 && (
+      <p class="photo-credits">
+        {t('photo.credits')}{' '}
+        {credited.map((p, i) => (
+          <>
+            {i > 0 && '· '}
+            <PhotoCredit page={p} />
+          </>
+        ))}
+      </p>
+    )
+  }
 </BaseLayout>
 
 <style>
@@ -63,6 +113,22 @@ const [latestPosts, nextEvents] = await Promise.all([
       letter-spacing: -0.5px;
     }
   }
+  .hero--photo {
+    display: grid;
+    gap: var(--space-xl);
+  }
+  .hero :global(.hero__photo) {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: var(--radius-lg);
+  }
+  @media (min-width: 48em) {
+    .hero--photo {
+      grid-template-columns: 1fr 1fr;
+      align-items: center;
+    }
+  }
   .hero__actions {
     display: flex;
     flex-wrap: wrap;
@@ -70,7 +136,23 @@ const [latestPosts, nextEvents] = await Promise.all([
     margin-top: var(--space-lg);
   }
 
+  .photo-card :global(.photo-card__photo) {
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+    margin-bottom: var(--space-md);
+    border-radius: var(--radius);
+  }
+  .photo-credits {
+    max-width: none;
+    margin-top: var(--space-2xl);
+    color: var(--muted);
+    font-size: var(--text-small);
+    line-height: var(--line-small);
+  }
+
   .card-list {
+    max-width: none;
     display: grid;
     gap: var(--space-lg);
     padding: 0;

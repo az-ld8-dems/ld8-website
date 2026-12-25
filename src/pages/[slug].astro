@@ -4,15 +4,19 @@
 import { decodeSlug } from 'emdash';
 import { PortableText } from 'emdash/ui';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PagePhoto from '../components/PagePhoto.astro';
 import { getPage } from '../lib/content';
 
 const slug = decodeSlug(Astro.params.slug);
+// The "home" entry only holds the homepage's photo.
+if (slug === 'home') return Astro.redirect('/', 301);
 const page = slug ? await getPage(slug) : null;
 if (!page) return Astro.rewrite('/404');
 ---
 
 <BaseLayout title={page.data.title} description={page.data.excerpt} narrow>
   <h1>{page.data.title}</h1>
+  <PagePhoto page={page} />
   <div class="prose">
     <PortableText value={page.data.content} />
   </div>
