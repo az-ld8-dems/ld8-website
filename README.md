@@ -84,9 +84,14 @@ matches. CI checks that the seed applies to an empty database.
 | `posts`     | `/news/{slug}`      | title, summary, hero image, body                                       |
 | `events`    | `/events/{slug}`    | title, type, starts/ends (Arizona time), location, address, link, description |
 | `documents` | `/documents/{slug}` | title, category, date, summary, **PDF**, text of the document          |
-| `officials` | listed on `/officials` | name, office, sort order, photo (not shown yet), links, bio         |
-| `pages`     | `/{slug}`           | title, description, body                                               |
+| `officials` | listed on `/officials` | name, office, sort order, photo, links, bio                         |
+| `pages`     | `/{slug}`           | title, description, photo and its credit, body                         |
 
+- **Photos** on pages are optional. A page's photo shows at the top of the page
+  with its credit under it. The photos of `get-involved`, `voting-info` and
+  `become-a-pc` also show on their homepage cards, credited at the bottom of the
+  homepage. Two entries only hold a photo: `home` (beside the homepage's
+  headline) and `officials` (top of `/officials`). See [Photos](#photos).
 - **Documents** are shown as an HTML page (readable on a phone, by a screen
   reader, and by search engines) with a "Download PDF" button for the official
   copy. Paste or retype the document's text into "Text of the document".
@@ -253,6 +258,28 @@ marked `draft: true` arrive unpublished, for someone to check and publish in the
 admin. After the first load, the admin is where content is edited; the files
 are only the starting point.
 
+## Photos
+
+The photos in [`content/photos/`](content/photos/) are from Unsplash (free to use
+under its license; we credit them anyway), except `no-kings-phoenix.jpg`, taken
+by a committee volunteer. When choosing others: nobody recognizable, at most one
+per page, no location data left in the file, and alt text that says what it shows.
+
+To change one in the admin: **Pages**, open the page, pick or upload a **Photo**,
+fill in its alt text and credit, and publish.
+
+A site set up before pages had photos needs the three fields added once, then the
+photos. The second command changes nothing else in the pages, and skips any page
+that already has a photo:
+
+```bash
+npx emdash schema add-field pages photo --type image --label "Photo (top of the page, and its homepage card)" --url https://azld8cures.com
+npx emdash schema add-field pages photo_credit --type string --label "Photo credit (photographer and source)" --url https://azld8cures.com
+npx emdash schema add-field pages photo_credit_url --type url --label "Photo credit link" --url https://azld8cures.com
+npm run content:load -- --url https://azld8cures.com --only pages --photos --dry-run
+npm run content:load -- --url https://azld8cures.com --only pages --photos
+```
+
 ## Importing the old WordPress site
 
 This imports everything as it was. We used the loader above instead, to
@@ -371,6 +398,5 @@ turn on EmDash's i18n for that locale. English URLs don't change.
 - Precinct finder: the representatives for each district, and links to the finder from the other pages
 - Mailchimp newsletter signup (needs an API key from the Mailchimp admin)
 - Cloudflare Turnstile on the contact form, if spam gets past the hidden field and the limits
-- Officials' photos on `/officials`
 - `public/_headers` with CSP / `X-Frame-Options` / etc.
 - A broken-link check
