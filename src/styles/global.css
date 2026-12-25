@@ -266,6 +266,10 @@ hr {
 .field label {
   font-weight: 600;
 }
+.field__req {
+  font-weight: 400;
+  color: var(--muted);
+}
 .field__hint {
   margin: 0;
   font-size: var(--text-small);
@@ -300,6 +304,21 @@ hr {
   .field select {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23eef2f7' stroke-width='2'/%3E%3C/svg%3E");
   }
+}
+
+/* What went wrong with a sent form, above its fields. */
+.form-problem {
+  margin-block: var(--space-lg);
+  padding: var(--space-md);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+.form-problem > :first-child {
+  margin-block-start: 0;
+}
+.form-problem > :last-child {
+  margin-block-end: 0;
 }
 
 /* ==========================================================================

@@ -9,8 +9,16 @@ declare module 'cloudflare:workers' {
     /** Sends the contact form's messages to the committee's inbox. */
     CONTACT_EMAIL?: import('./lib/contact.ts').EmailBinding;
     /** The contact form's rate limits: by visitor, and for everyone together. */
-    CONTACT_VISITOR_LIMIT?: import('./lib/contact.ts').RateLimiter;
-    CONTACT_FORM_LIMIT?: import('./lib/contact.ts').RateLimiter;
+    CONTACT_VISITOR_LIMIT?: import('./lib/form.ts').RateLimiter;
+    CONTACT_FORM_LIMIT?: import('./lib/form.ts').RateLimiter;
+    /** The Mailchimp account's API key, and the audience the newsletter form adds people to. */
+    MAILCHIMP_API_KEY?: string;
+    MAILCHIMP_AUDIENCE_ID?: string;
+    /** Overrides Mailchimp's address (the smoke test points it at a made-up one). */
+    MAILCHIMP_URL?: string;
+    /** The newsletter form's rate limits: by visitor, and for everyone together. */
+    NEWSLETTER_VISITOR_LIMIT?: import('./lib/form.ts').RateLimiter;
+    NEWSLETTER_FORM_LIMIT?: import('./lib/form.ts').RateLimiter;
     /** The media bucket (EmDash's uploads); the precinct map's street-map file is kept in it too (src/lib/tiles.ts). */
     MEDIA?: import('./lib/tiles.ts').TileBucket;
   };

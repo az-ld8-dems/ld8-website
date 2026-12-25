@@ -7,7 +7,8 @@ import { env } from 'cloudflare:workers';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
-import { type ContactField, MAX_EMAIL, MAX_MESSAGE, MAX_NAME, sendContact, TRAP_FIELD } from '../lib/contact';
+import { type ContactField, MAX_MESSAGE, sendContact } from '../lib/contact';
+import { MAX_EMAIL, MAX_NAME, TRAP_FIELD } from '../lib/form';
 import { precinctById } from '../lib/precinct-finder';
 import { CONTACT_ADDRESS } from '../lib/site';
 
@@ -82,7 +83,7 @@ const outcome = sent ? t('contact.sentTitle') : problemTitle;
         <p>{t('contact.intro')}</p>
 
         {problemTitle && (
-          <section class="contact-problem" aria-labelledby="problem-title">
+          <section class="form-problem" aria-labelledby="problem-title">
             <h2 id="problem-title">{problemTitle}</h2>
             {problem && (
               <p>
@@ -150,7 +151,7 @@ const outcome = sent ? t('contact.sentTitle') : problemTitle;
             >{values.message}</textarea>
           </div>
 
-          {/* For spam scripts, which fill in every field (src/lib/contact.ts): never shown, read out or reached with the keyboard. */}
+          {/* For spam scripts, which fill in every field (src/lib/form.ts): never shown, read out or reached with the keyboard. */}
           <div hidden>
             <label for={TRAP_FIELD}>{t('contact.trap')}</label>
             <input id={TRAP_FIELD} name={TRAP_FIELD} type="text" tabindex="-1" autocomplete="off" />
@@ -170,24 +171,5 @@ const outcome = sent ? t('contact.sentTitle') : problemTitle;
     display: grid;
     gap: var(--space-lg);
     max-width: var(--container-narrow);
-  }
-
-  .contact-problem {
-    margin-block: var(--space-lg);
-    padding: var(--space-md);
-    border: 2px solid var(--border-strong);
-    border-radius: var(--radius);
-    background: var(--surface-raised);
-  }
-  .contact-problem > :first-child {
-    margin-block-start: 0;
-  }
-  .contact-problem > :last-child {
-    margin-block-end: 0;
-  }
-
-  .field__req {
-    font-weight: 400;
-    color: var(--muted);
   }
 </style>
