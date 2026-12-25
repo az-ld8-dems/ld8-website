@@ -1,8 +1,8 @@
 ---
 title: Protest Guidelines
 excerpt: How to protest safely and effectively: your rights, non-resistance, civil disobedience, and de-escalation.
-photo: no-kings-phoenix.jpg
-photo_alt: Signs held up at a No Kings rally, one reading “No Kings”, under a clear blue sky
+photo: no-kings-pride.jpg
+photo_alt: A pride flag and handmade signs at a No Kings rally. The signs read “Democracy, not royalty”, “Here for free because we are patriots!” and “No Kings”
 photo_credit: LD8 Democrats
 ---
 The Democratic Party will never waver in its commitment to peaceful protest and civic engagement. Protesting DHS and ICE policies reflects deeply held concerns about safety, dignity, and accountability. While the federal government may refuse to prioritize safety in its actions, we must always prioritize safety in ours.
