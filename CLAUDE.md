@@ -32,3 +32,7 @@ for how it fits together. The rules follow the cure tracker's (Ballot-Wrangler/c
 ## Checks
 Before pushing, run `npm run typecheck`, `npm test`, `npm run check`, `npm run build`, then `npm run smoke` and `npm run lighthouse`
 (the last two need `npx playwright install chromium` once). Report what you could not verify; do not claim it.
+
+Run checks and dev servers one at a time, never in parallel: the machine is small, and Lighthouse's measurements suffer when it is busy.
+Put long sequences in the background. Other sessions share the machine, so before a heavy check look for theirs
+(`pgrep -af 'astro|workerd|lighthouse|smoke'`) and wait for them to finish; never stop another session's processes.
