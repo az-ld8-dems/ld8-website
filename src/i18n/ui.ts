@@ -107,6 +107,8 @@ export const ui = {
     'documents.downloadPdf': 'Download PDF',
     'documents.pdfOnly': 'This document is available as a PDF.',
     'news.empty': 'No posts yet.',
+    'news.newsletters': 'Past newsletters',
+    'news.newslettersUnavailable': 'Past newsletters couldn’t be loaded right now.',
 
     'finder.title': 'Find Your Precinct',
     'finder.intro': 'Enter your home address to see your voting precinct and the districts you vote in.',

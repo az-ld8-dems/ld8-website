@@ -4,6 +4,7 @@
 // The API: https://mailchimp.com/developer/marketing/api/list-members/
 import { createHash } from 'node:crypto';
 import { errorCode, isEmail, limitedBy, MAX_NAME, oneLine, type RateLimits, TRAP_FIELD, text } from './form.ts';
+import { describe, type MailchimpAccount, mailchimpApi, readJson } from './mailchimp.ts';
 
 const TIMEOUT_MS = 10_000;
 /** How often to ask again when Mailchimp is full, and about how long to wait, longer each time. */
@@ -11,12 +12,7 @@ const RETRIES = 4;
 const RETRY_MS = 400;
 
 /** What signing up needs from the Worker (cloudflare.config.ts) and the request. */
-export interface NewsletterServices extends RateLimits {
-  apiKey: string | undefined;
-  audienceId: string | undefined;
-  /** Mailchimp's address, when it isn't the real one (the tests). */
-  url?: string | undefined;
-}
+export type NewsletterServices = RateLimits & MailchimpAccount;
 
 export type NewsletterValues = Record<'email' | 'firstName', string>;
 
@@ -46,22 +42,16 @@ export async function signUp(form: FormData, services: NewsletterServices): Prom
   }
   const problem = await addToAudience(values, services).catch(errorCode);
   if (problem === null) return { status: 'sent' };
-  // Mailchimp's status and title only: its explanation can hold the address.
   console.error(`[newsletter] a signup failed (${problem})`);
   return { status: 'error', values };
 }
 
 /** null when it worked, or what went wrong. */
-async function addToAudience(values: NewsletterValues, { apiKey, audienceId, url }: NewsletterServices): Promise<string | null> {
-  if (!apiKey || !audienceId) return 'MAILCHIMP_API_KEY or MAILCHIMP_AUDIENCE_ID is not set';
-  // A key ends with its account's data center, which is part of the address: "...-us21".
-  const dataCenter = /-([a-z]+\d+)$/.exec(apiKey)?.[1];
-  if (!dataCenter) return 'MAILCHIMP_API_KEY does not end with a data center, like -us21';
-  const base = url ?? `https://${dataCenter}.api.mailchimp.com/3.0`;
+async function addToAudience(values: NewsletterValues, account: MailchimpAccount): Promise<string | null> {
+  const { base, headers, audienceId } = mailchimpApi(account);
   // Mailchimp names a contact by the MD5 of its address in lowercase.
   const id = createHash('md5').update(values.email.toLowerCase()).digest('hex');
   const member = `${base}/lists/${encodeURIComponent(audienceId)}/members/${id}`;
-  const headers = { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' };
 
   // Someone already on the list stays as they are: "pending" would take them off it until they confirmed again.
   const known = await ask(`${member}?fields=status`, { headers });
@@ -73,7 +63,7 @@ async function addToAudience(values: NewsletterValues, { apiKey, audienceId, url
   // address, a phone number); skip_merge_validation accepts the signup without them.
   const added = await ask(`${member}?skip_merge_validation=true`, {
     method: 'PUT',
-    headers,
+    headers: { ...headers, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       email_address: values.email,
       status_if_new: 'pending',
@@ -95,13 +85,4 @@ async function ask(url: string, init: RequestInit): Promise<Response> {
     await response.body?.cancel();
     await new Promise((resolve) => setTimeout(resolve, RETRY_MS * tries * (0.5 + Math.random())));
   }
-}
-
-async function readJson(response: Response): Promise<Record<string, unknown>> {
-  const body: unknown = await response.json().catch(() => null);
-  return typeof body === 'object' && body !== null ? { ...body } : {};
-}
-
-function describe(response: Response, problem: Record<string, unknown>): string {
-  return `${response.status}${typeof problem.title === 'string' ? ` ${problem.title}` : ''}`;
 }

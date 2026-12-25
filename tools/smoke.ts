@@ -221,6 +221,11 @@ try {
   await page.getByRole('link', { name: SAMPLE.post.title }).click();
   await page.waitForURL(`**/news/${SAMPLE.post.slug}`);
   expect(where, await page.getByRole('heading', { name: 'What happened' }).isVisible(), 'the post body has no heading');
+  // Past newsletters, from the made-up Mailchimp: dated in Arizona's time, and without the one sent to a part of the audience.
+  await page.goto(`${base}/news`);
+  const letter = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: MAILCHIMP.newsletter }) });
+  expect(where, ((await letter.textContent()) ?? '').includes('November 30, 2026'), 'the past newsletter or its date is missing');
+  expect(where, !(await page.content()).includes(MAILCHIMP.internal), 'a newsletter for a part of the audience shows');
   const draft = await page.request.get(`${base}/news/sample-draft`);
   expect(where, draft.status() === 404, `a draft post answers ${draft.status()}, not 404`);
 

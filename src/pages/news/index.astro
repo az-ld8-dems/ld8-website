@@ -4,9 +4,10 @@ import { defaultLocale } from '../../i18n/config';
 import { useTranslations } from '../../i18n/utils';
 import { listPosts } from '../../lib/content';
 import { formatDate, isoDate } from '../../lib/format';
+import { listPastNewsletters } from '../../lib/news';
 
 const t = useTranslations(defaultLocale);
-const posts = await listPosts();
+const [posts, newsletters] = await Promise.all([listPosts(), listPastNewsletters()]);
 ---
 
 <BaseLayout
@@ -18,7 +19,7 @@ const posts = await listPosts();
 
   {
     posts.length === 0 ? (
-      <p>{t('news.empty')}</p>
+      !newsletters?.length && <p>{t('news.empty')}</p>
     ) : (
       <ul role="list" class="post-list">
         {posts.map((p) => (
@@ -35,6 +36,29 @@ const posts = await listPosts();
       </ul>
     )
   }
+
+  {/* Sent with Mailchimp, which also keeps the page each one links to (src/lib/past-newsletters.ts). */}
+  {
+    newsletters?.length !== 0 && (
+      <section aria-labelledby="newsletters-heading">
+        <h2 id="newsletters-heading">{t('news.newsletters')}</h2>
+        {newsletters ? (
+          <ul role="list" class="newsletter-list">
+            {newsletters.map((n) => (
+              <li>
+                <p class="post-list__date">
+                  <time datetime={isoDate(n.sentAt)}>{formatDate(n.sentAt)}</time>
+                </p>
+                <a href={n.url}>{n.subject}</a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>{t('news.newslettersUnavailable')}</p>
+        )}
+      </section>
+    )
+  }
 </BaseLayout>
 
 <style>
@@ -42,6 +66,14 @@ const posts = await listPosts();
     display: grid;
     gap: var(--space-xl);
     padding: 0;
+  }
+  .newsletter-list {
+    display: grid;
+    gap: var(--space-md);
+    padding: 0;
+  }
+  .newsletter-list a {
+    overflow-wrap: anywhere;
   }
   .post-list__item {
     padding-bottom: var(--space-xl);

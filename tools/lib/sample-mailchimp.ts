@@ -1,4 +1,4 @@
-// A stand-in for Mailchimp's API, for the newsletter's tests (tools/test-newsletter.ts, and tools/lib/test-server.ts serves it to the
+// A stand-in for Mailchimp's API, for the newsletter's tests (tools/test-newsletter.ts, tools/test-past-newsletters.ts, and tools/lib/test-server.ts serves it to the
 // smoke test; MAILCHIMP_URL points the site at it). It keeps its made-up contacts in memory and sends no email.
 import { createHash } from 'node:crypto';
 
@@ -9,7 +9,25 @@ export const MAILCHIMP = {
   unsubscribed: 'unsubscribed@example.com',
   /** Mailchimp won't take this one back. */
   refused: 'refused@example.com',
+  /** A newsletter sent to everyone, at 6:30 pm on November 30 in Arizona (already December in UTC). */
+  newsletter: 'A made-up newsletter',
+  /** One sent to a part of the audience: never shown. */
+  internal: 'A made-up note for PCs',
 };
+
+const campaign = (subject: string, sent: string, recipients: object = {}) => ({
+  send_time: sent,
+  long_archive_url: `https://us0.campaign-archive.com/?u=sample&id=${sent.slice(0, 10)}`,
+  settings: { subject_line: subject },
+  recipients: { list_id: MAILCHIMP.audienceId, segment_text: '', ...recipients },
+});
+export const sampleCampaigns = [
+  campaign(MAILCHIMP.internal, '2026-12-08T01:30:00+00:00', {
+    segment_text: '<p>Contacts tagged PC</p>',
+    segment_opts: { saved_segment_id: 1 },
+  }),
+  campaign(MAILCHIMP.newsletter, '2026-12-01T01:30:00+00:00'),
+];
 
 export interface Contact {
   status: string;
@@ -29,6 +47,7 @@ export function sampleMailchimp() {
     /** `path` starts at the API's root: /lists/... */
     answer(method: string, path: string, authorization: string | undefined, sent: string): { status: number; body: object } {
       if (authorization !== `Bearer ${MAILCHIMP.apiKey}`) return problem(401, 'API Key Invalid');
+      if (method === 'GET' && path === '/campaigns') return { status: 200, body: { campaigns: sampleCampaigns } };
       const [, list, audience, members, id = ''] = path.split('/');
       if (list !== 'lists' || audience !== MAILCHIMP.audienceId || members !== 'members') return problem(404, 'Resource Not Found');
       const known = contacts.get(id);
