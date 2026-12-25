@@ -261,8 +261,8 @@ are only the starting point.
 ## Photos
 
 The photos in [`content/photos/`](content/photos/) are from Unsplash (free to use
-under its license; we credit them anyway), except `no-kings-phoenix.jpg`, taken
-by a committee volunteer. When choosing others: nobody recognizable, at most one
+under its license; we credit them anyway), except `no-kings-phoenix.jpg`, which
+is our own. When choosing others: nobody recognizable, at most one
 per page, no location data left in the file, and alt text that says what it shows.
 
 To change one in the admin: **Pages**, open the page, pick or upload a **Photo**,
