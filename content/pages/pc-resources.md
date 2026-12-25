@@ -1,6 +1,10 @@
 ---
 title: PC Resources
 excerpt: Tools, training and data for LD8 Precinct Committee Persons.
+photo: phoenix-mountains.jpg
+photo_alt: Neighborhoods spread across the valley below a line of mountains
+photo_credit: Colin Lloyd / Unsplash
+photo_credit_url: https://unsplash.com/photos/GWgGhap571I
 ---
 ## The functions of a PC
 

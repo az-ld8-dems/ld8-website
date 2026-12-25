@@ -1,6 +1,10 @@
 ---
 title: About LD8 Democrats
 excerpt: The Arizona Legislative District 8 Democrats: who we represent, our executive board, and facts about the district.
+photo: scottsdale-canal.jpg
+photo_alt: The Arizona Canal in Scottsdale, lined with trees and palms
+photo_credit: Matthew Hamilton / Unsplash
+photo_credit_url: https://unsplash.com/photos/HC7bgU4Ueoo
 ---
 Arizona Legislative District (LD) 8 includes parts of Tempe, Phoenix, Scottsdale, Mesa, and the Salt River Pima-Maricopa Indian Community. [Check out the interactive map of LD8.](https://arcg.is/0P1XqH)
 

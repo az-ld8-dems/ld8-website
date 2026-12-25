@@ -2,6 +2,10 @@
 title: Know Your Rights
 excerpt: How to prepare for and respond to ICE activity in the Phoenix area, in English and Spanish. From CHISPA Arizona.
 draft: true
+photo: we-the-people.jpg
+photo_alt: “We the People” under a magnifying glass
+photo_credit: Anthony Garand / Unsplash
+photo_credit_url: https://unsplash.com/photos/7rehTDIfR8o
 ---
 <!--
 The old "ICE In Your Neighborhood" page (June 2025, from CHISPA Arizona), word for word except:

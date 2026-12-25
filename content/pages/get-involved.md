@@ -1,6 +1,10 @@
 ---
 title: Get Involved
 excerpt: Volunteer with the LD8 Democrats, join a committee, or become a Precinct Committee Person.
+photo: arizona-flag.jpg
+photo_alt: The United States and Arizona flags flying from one pole
+photo_credit: Daniel Begel / Unsplash
+photo_credit_url: https://unsplash.com/photos/XTM1f5Sv0jk
 ---
 ## How can you help turn out LD8 voters?
 
