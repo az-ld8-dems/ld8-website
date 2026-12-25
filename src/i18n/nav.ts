@@ -23,3 +23,12 @@ export const mainNav: NavItem[] = [
   // TODO: replace with the committee's real ActBlue contribution URL.
   { key: 'nav.donate', path: 'https://secure.actblue.com/donate/democrats-ld8', external: true },
 ];
+
+/** The footer's Resources list, on every page: the pages the header has no room for, which would otherwise be hard to find. */
+export const footerNav: NavItem[] = [
+  { key: 'finder.title', path: '/find-your-precinct' },
+  { key: 'finder.becomePc', path: '/become-a-pc' },
+  { key: 'officials.title', path: '/officials' },
+  { key: 'nav.knowYourRights', path: '/know-your-rights' },
+  { key: 'nav.protestGuidelines', path: '/protest-guidelines' },
+];
