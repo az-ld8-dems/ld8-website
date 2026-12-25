@@ -218,7 +218,8 @@ names. Once [`pc-seats-reminder.yml`](ci-proposed/pc-seats-reminder.yml) is in `
 answers the visitor. The site doesn't store messages or log what's in them. A hidden field catches simple spam scripts, and
 each visitor (by IP address, which the site doesn't store) can send 3 messages a minute, everyone together 20: past that, the page asks
 to wait a minute and keeps the message. The limits are in `cloudflare.config.ts`. The inbox
-(`CONTACT_ADDRESS`, also shown in the footer) and the sender (`CONTACT_SENDER`) are in [`src/lib/site.ts`](src/lib/site.ts). Local
+(`CONTACT_ADDRESS`, also shown in the footer) and the sender (`CONTACT_SENDER`) are in [`src/lib/site.ts`](src/lib/site.ts)
+and again in `cloudflare.config.ts`; change both together (`npm test` checks that they match). Local
 runs and the tests only pretend to send.
 
 Sending to a verified address is free on Cloudflare's Workers Free plan. **Set it up once in the Cloudflare dashboard, before
@@ -357,7 +358,8 @@ command. The database ID is the one in `cloudflare.config.ts`.
 ### Moving from the demo domain to azld8dems.org
 
 Change `domains` in `cloudflare.config.ts` and `SITE_URL` in
-`astro.config.mjs`, after azld8dems.org's DNS is on Cloudflare. Change `CONTACT_SENDER` in `src/lib/site.ts` too, once the new
+`astro.config.mjs`, after azld8dems.org's DNS is on Cloudflare. Change the sender in `src/lib/site.ts`
+(`CONTACT_SENDER`) and `cloudflare.config.ts` too, once the new
 domain is set up for Email Sending ([Contact form](#contact-form)). Passkeys made on
 azld8cures.com won't work on azld8dems.org: each editor adds a new passkey after
 the move (or the site is set up fresh there).
