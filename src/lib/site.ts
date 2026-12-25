@@ -3,6 +3,18 @@
  */
 
 /**
+ * The committee's inbox: shown in the footer, and where the contact form's messages go. Cloudflare only delivers to an address
+ * verified in its dashboard (README → Contact form), so verify a new one before changing this.
+ */
+export const CONTACT_ADDRESS = 'info@azld8dems.org';
+
+/**
+ * Who the contact form's emails come from. Its domain must be set up for Email Sending in the site's Cloudflare account; the address
+ * needs no mailbox, since replies go to the visitor. Move it to azld8dems.org at cutover.
+ */
+export const CONTACT_SENDER = 'website@azld8cures.com';
+
+/**
  * The committee's public Google Calendar, embedded on /events.
  * Google Calendar → Settings → (the calendar) → Integrate calendar → "Embed code":
  * paste the iframe's `src` here. The calendar must be public.

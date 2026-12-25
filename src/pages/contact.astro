@@ -1,68 +1,158 @@
 ---
+/**
+ * The contact form: a plain form this page answers itself, so it works without JavaScript. A message is emailed to the committee's
+ * inbox (src/lib/contact.ts) and kept nowhere else. A sent message redirects to ?sent, so reloading the page doesn't send it again.
+ */
+import { env } from 'cloudflare:workers';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
+import { type ContactField, MAX_EMAIL, MAX_MESSAGE, MAX_NAME, sendContact, TRAP_FIELD } from '../lib/contact';
 import { precinctById } from '../lib/precinct-finder';
+import { CONTACT_ADDRESS } from '../lib/site';
 
 const t = useTranslations(defaultLocale);
 // From the precinct finder's "Contact your precinct's PCs" (?precinct=0014): the message starts by naming the precinct, so a
 // volunteer can pass it to its PCs. Anything that isn't an LD8 precinct code is ignored.
 const precinct = precinctById(Astro.url.searchParams.get('precinct') ?? undefined);
-const message = precinct ? `${t('contact.pcMessage')} ${precinct.number} (${precinct.name}).\n\n` : '';
+let values = {
+  name: '',
+  email: '',
+  message: precinct ? `${t('contact.pcMessage')} ${precinct.number} (${precinct.name}).\n\n` : '',
+};
+let invalid: ContactField[] = [];
+let failed = false;
+
+if (Astro.request.method === 'POST') {
+  // Another website can't send the form through its visitors' browsers. EmDash turns off Astro's own check for this (checkOrigin).
+  if (Astro.request.headers.get('Sec-Fetch-Site') === 'cross-site') return new Response('Forbidden', { status: 403 });
+  // The answer can hold what the visitor typed.
+  Astro.response.headers.set('Cache-Control', 'no-store');
+  const form = await Astro.request.formData().catch(() => new FormData());
+  const result = await sendContact(form, env.CONTACT_EMAIL);
+  if (result.status === 'sent') return Astro.redirect('/contact?sent', 303);
+  values = result.values;
+  if (result.status === 'invalid') {
+    invalid = result.fields;
+    Astro.response.status = 400;
+  } else {
+    failed = true;
+    Astro.response.status = 503;
+  }
+}
+const sent = Astro.request.method === 'GET' && Astro.url.searchParams.has('sent');
+
+const fixes = {
+  name: t('contact.invalidName'),
+  email: t('contact.invalidEmail'),
+  message: t('contact.invalidMessage'),
+} satisfies Record<ContactField, string>;
+const problemTitle = failed ? t('contact.errorTitle') : invalid.length > 0 ? t('contact.invalidTitle') : null;
+// The outcome comes first in the title: it's what a screen reader says when the page loads.
+const outcome = sent ? t('contact.sentTitle') : problemTitle;
 ---
 
 <BaseLayout
-  title={t('nav.contact')}
+  title={outcome ? `${outcome}: ${t('nav.contact')}` : t('nav.contact')}
   description="Get in touch with the Arizona LD8 Democratic Committee."
   narrow
 >
-  <h1>{t('nav.contact')}</h1>
-  <p>{t('contact.intro')}</p>
+  {
+    sent ? (
+      <>
+        <h1>{t('contact.sentTitle')}</h1>
+        <p>{t('contact.sent')}</p>
+        <p>
+          <a href="/contact">{t('contact.sendAnother')}</a>
+        </p>
+      </>
+    ) : (
+      <>
+        <h1>{t('nav.contact')}</h1>
+        <p>{t('contact.intro')}</p>
 
-  {/*
-    TODO (deferred): POST handler at /api/contact as a Cloudflare Pages Function,
-    plus a Cloudflare Turnstile widget mounted where marked below. The markup here
-    is already wired for it: real <label for>, required fields, aria-describedby.
-  */}
-  <form class="contact-form" method="post" action="/api/contact">
-    <div class="field">
-      <label for="name">
-        {t('contact.name')}
-        <span class="field__req">({t('contact.required')})</span>
-      </label>
-      <input id="name" name="name" type="text" autocomplete="name" required />
-    </div>
+        {problemTitle && (
+          <section class="contact-problem" aria-labelledby="problem-title">
+            <h2 id="problem-title">{problemTitle}</h2>
+            {failed && (
+              <p>
+                {t('contact.error')} <a href={`mailto:${CONTACT_ADDRESS}`}>{CONTACT_ADDRESS}</a>.
+              </p>
+            )}
+            {invalid.length > 0 && (
+              <ul>
+                {invalid.map((field) => (
+                  <li>
+                    <a href={`#${field}`}>{fixes[field]}</a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
 
-    <div class="field">
-      <label for="email">
-        {t('contact.email')}
-        <span class="field__req">({t('contact.required')})</span>
-      </label>
-      <input
-        id="email"
-        name="email"
-        type="email"
-        autocomplete="email"
-        required
-        aria-describedby="email-hint"
-      />
-      <p id="email-hint" class="field__hint">{t('contact.emailHint')}</p>
-    </div>
+        <form class="contact-form" method="post" action="/contact">
+          <div class="field">
+            <label for="name">
+              {t('contact.name')} <span class="field__req">({t('contact.required')})</span>
+            </label>
+            <input
+              id="name"
+              name="name"
+              type="text"
+              autocomplete="name"
+              required
+              maxlength={MAX_NAME}
+              value={values.name}
+              aria-invalid={invalid.includes('name') ? 'true' : undefined}
+            />
+          </div>
 
-    <div class="field">
-      <label for="message">
-        {t('contact.message')}
-        <span class="field__req">({t('contact.required')})</span>
-      </label>
-      <textarea id="message" name="message" rows="6" required>{message}</textarea>
-    </div>
+          <div class="field">
+            <label for="email">
+              {t('contact.email')} <span class="field__req">({t('contact.required')})</span>
+            </label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              required
+              maxlength={MAX_EMAIL}
+              value={values.email}
+              aria-invalid={invalid.includes('email') ? 'true' : undefined}
+              aria-describedby="email-hint"
+            />
+            <p id="email-hint" class="field__hint">{t('contact.emailHint')}</p>
+          </div>
 
-    {/* <div class="cf-turnstile" data-sitekey="…"></div> */}
+          <div class="field">
+            <label for="message">
+              {t('contact.message')} <span class="field__req">({t('contact.required')})</span>
+            </label>
+            <textarea
+              id="message"
+              name="message"
+              rows="6"
+              required
+              maxlength={MAX_MESSAGE}
+              aria-invalid={invalid.includes('message') ? 'true' : undefined}
+            >{values.message}</textarea>
+          </div>
 
-    <p>
-      <button class="button" type="submit">{t('contact.send')}</button>
-    </p>
-  </form>
+          {/* For spam scripts, which fill in every field (src/lib/contact.ts): never shown, read out or reached with the keyboard. */}
+          <div hidden>
+            <label for={TRAP_FIELD}>{t('contact.trap')}</label>
+            <input id={TRAP_FIELD} name={TRAP_FIELD} type="text" tabindex="-1" autocomplete="off" />
+          </div>
+
+          <p>
+            <button class="button" type="submit">{t('contact.send')}</button>
+          </p>
+        </form>
+      </>
+    )
+  }
 </BaseLayout>
 
 <style>
@@ -70,6 +160,20 @@ const message = precinct ? `${t('contact.pcMessage')} ${precinct.number} (${prec
     display: grid;
     gap: var(--space-lg);
     max-width: var(--container-narrow);
+  }
+
+  .contact-problem {
+    margin-block: var(--space-lg);
+    padding: var(--space-md);
+    border: 2px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface-raised);
+  }
+  .contact-problem > :first-child {
+    margin-block-start: 0;
+  }
+  .contact-problem > :last-child {
+    margin-block-end: 0;
   }
 
   .field__req {

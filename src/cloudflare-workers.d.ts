@@ -6,6 +6,8 @@ declare module 'cloudflare:workers' {
     CALENDAR_FEED_URL?: string;
     /** Overrides the Census geocoder's address (the smoke test points it at a made-up one). */
     GEOCODER_URL?: string;
+    /** Sends the contact form's messages to the committee's inbox. */
+    CONTACT_EMAIL?: import('./lib/contact.ts').EmailBinding;
     /** The media bucket (EmDash's uploads); the precinct map's street-map file is kept in it too (src/lib/tiles.ts). */
     MEDIA?: import('./lib/tiles.ts').TileBucket;
   };

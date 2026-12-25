@@ -63,6 +63,7 @@ const pages: { path: string; shows: string; status?: number }[] = [
   { path: `/documents/${SAMPLE.document.slug}`, shows: 'Article I. Name' },
   { path: `/${SAMPLE.page.slug}`, shows: 'Made-up resources.' },
   { path: '/contact', shows: 'Send message' },
+  { path: '/contact?sent', shows: 'Send another message' },
   { path: '/find-your-precinct', shows: 'Find my precinct' },
   { path: '/no-such-page', shows: 'Page not found', status: 404 },
 ];
@@ -459,8 +460,42 @@ try {
     const message = await plain.getByLabel(/Message/).inputValue();
     expect(where, message.includes(`precinct ${pcSome.number} (${pcSome.name})`), `the message starts "${message.trim()}"`);
   }
+  // The contact form, sent without scripts through the local runtime's pretend email binding (nothing leaves the machine): the thank-you
+  // page after a good message, and the form with the visitor's words kept after a bad one the browser itself would have let through.
+  where = 'contact: sent';
+  await plain.goto(`${base}/contact`);
+  await plain.getByLabel(/Your name/).fill('Sample Visitor');
+  await plain.getByLabel(/Email address/).fill('visitor@example.com');
+  await plain.getByLabel(/Message/).fill('A made-up message.');
+  await Promise.all([plain.waitForURL('**/contact?sent'), plain.getByRole('button', { name: 'Send message' }).click()]);
+  expect(where, await plain.getByRole('heading', { level: 1, name: 'Message sent' }).isVisible(), 'no confirmation after sending');
   // No axe here: it runs as a script, which this page can't. The same markup is checked with scripts on above.
   await plainCtx.close();
+
+  where = 'contact: invalid';
+  const badCtx = await context();
+  const bad = await badCtx.newPage();
+  watch(bad, () => where, [400]);
+  await bad.goto(`${base}/contact`);
+  await bad.getByLabel(/Your name/).fill('Sample Visitor');
+  // Browsers accept an address with no dot in its domain; the server doesn't.
+  await bad.getByLabel(/Email address/).fill('visitor@example');
+  await bad.getByLabel(/Message/).fill('A made-up message to keep.');
+  await Promise.all([
+    bad.waitForResponse((r) => r.request().method() === 'POST' && r.status() === 400),
+    bad.getByRole('button', { name: 'Send message' }).click(),
+  ]);
+  await bad.getByRole('heading', { name: 'Please check the form' }).waitFor();
+  expect(where, (await bad.getByLabel(/Message/).inputValue()) === 'A made-up message to keep.', 'the message is not kept');
+  expect(where, (await bad.getByLabel(/Email address/).getAttribute('aria-invalid')) === 'true', 'the email field is not marked');
+  await check(bad, where);
+  const crossSite = await fetch(`${base}/contact`, {
+    method: 'POST',
+    headers: { 'Sec-Fetch-Site': 'cross-site' },
+    body: new URLSearchParams({ name: 'Sample Visitor', email: 'visitor@example.com', message: 'A made-up message.' }),
+  });
+  expect(where, crossSite.status === 403, `a form posted from another site answers ${crossSite.status}, not 403`);
+  await badCtx.close();
 } finally {
   await browser.close();
   await server.close();

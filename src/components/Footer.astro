@@ -1,5 +1,6 @@
 ---
 import { getLocaleFromUrl, useTranslations } from '../i18n/utils';
+import { CONTACT_ADDRESS } from '../lib/site';
 
 const t = useTranslations(getLocaleFromUrl(Astro.url));
 const year = new Date().getFullYear();
@@ -15,8 +16,7 @@ const year = new Date().getFullYear();
     <div>
       <h2 class="site-footer__heading">{t('footer.contactHeading')}</h2>
       <p>
-        <!-- TODO: confirm the committee's public contact address. -->
-        <a href="mailto:info@azld8dems.org">info@azld8dems.org</a>
+        <a href={`mailto:${CONTACT_ADDRESS}`}>{CONTACT_ADDRESS}</a>
       </p>
     </div>
   </div>
