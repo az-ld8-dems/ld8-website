@@ -269,6 +269,15 @@ per page, no location data left in the file, and alt text that says what it show
 To change one in the admin: **Pages**, open the page, pick or upload a **Photo**,
 fill in its alt text and credit, and publish.
 
+To change one from the files instead, edit the page's `photo` lines in
+`content/pages/`, then run this. It replaces only photos that are a different
+file, with their credits, and leaves the rest of the page alone. Without
+`--only`, it also undoes photo changes made in the admin:
+
+```bash
+npm run content:load -- --url https://azld8cures.com --only pages/home --photos --replace
+```
+
 A site set up before pages had photos needs the three fields added once, then the
 photos. The second command changes nothing else in the pages, and skips any page
 that already has a photo:
