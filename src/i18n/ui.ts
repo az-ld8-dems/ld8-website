@@ -28,6 +28,14 @@ export const ui = {
     'footer.rights': 'All rights reserved.',
     'footer.disclaimer': 'Paid for by the Arizona LD8 Democratic Committee. Not authorized by any candidate or candidate’s committee.',
 
+    'photo.credit': 'Photo:',
+    'photo.credits': 'Photos:',
+
+    'home.getInvolved': 'Volunteer with LD8 Democrats: knock on doors, make calls, or join a committee.',
+    'home.votingInfo': 'Register, check your registration, vote by mail, and find your polling place.',
+    'home.becomePc': 'Speak for your neighbors in the Democratic Party as a Precinct Committee Person.',
+    'home.startHere': 'Get to know LD8',
+
     'action.readMore': 'Read more',
     'action.viewAll': 'View all',
     'action.rsvp': 'RSVP',

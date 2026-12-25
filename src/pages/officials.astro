@@ -3,14 +3,17 @@ import { Image, PortableText } from 'emdash/ui';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
-import { listOfficials } from '../lib/content';
+import PagePhoto from '../components/PagePhoto.astro';
+import { getPage, listOfficials } from '../lib/content';
 
 const t = useTranslations(defaultLocale);
-const officials = await listOfficials();
+// The "officials" Pages entry only holds this page's photo.
+const [officials, page] = await Promise.all([listOfficials(), getPage('officials')]);
 ---
 
 <BaseLayout title={t('officials.title')} description="The Democrats who represent Legislative District 8, from the Arizona Legislature to Congress." narrow>
   <h1>{t('officials.title')}</h1>
+  <PagePhoto page={page} />
   <p>{t('officials.intro')} <a href="/find-your-precinct">{t('officials.findYours')}</a></p>
 
   {officials.length === 0 && <p>{t('officials.empty')}</p>}
