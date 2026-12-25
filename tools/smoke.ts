@@ -101,8 +101,9 @@ function watch(page: Page, where: () => string, allowed: number[] = []): void {
   page.on('requestfailed', (r) => {
     const error = r.failure()?.errorText ?? '';
     // The precinct map loads its files after the page, and the browser fetches a font only when text first uses it, sometimes after
-    // the load event: leaving the page early cancels them (WebKit), and that is not a failure. A missing file still fails, with a 404.
-    if (/^\/(lib|tiles|fonts)\//.test(new URL(r.url()).pathname) && /aborted|cancel/i.test(error)) return;
+    // the load event, as Firefox does the tab icon: leaving the page early cancels them (WebKit, Firefox), and that is not a failure.
+    // A missing file still fails, with a 404.
+    if (/^\/(?:(?:lib|tiles|fonts)\/|favicon\.svg$)/.test(new URL(r.url()).pathname) && /aborted|cancel/i.test(error)) return;
     problem(where(), `request failed: ${r.url()} ${error}`);
   });
   page.on('response', (r) => {
