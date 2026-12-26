@@ -263,6 +263,19 @@ audience's signup forms. If the page says you're not signed up yet, the Worker's
 Mailchimp's [error](https://mailchimp.com/developer/marketing/docs/errors/). Mailchimp can refuse an address that unsubscribed, bounced
 or was permanently deleted; the page then gives the committee's address.
 
+### Replacing the API key
+
+Mailchimp's keys [stop working a year after they're made](https://mailchimp.com/help/about-api-keys/). Signups then fail, and News can't
+load past newsletters. Once [`mailchimp-key-reminder.yml`](ci-proposed/mailchimp-key-reminder.yml) is in `.github/workflows/`, it checks
+the date once a month and opens an issue with the steps when 60 days or fewer are left. The date is a repository variable, set by hand
+with each new key, to a year after it was made:
+
+```bash
+gh variable set MAILCHIMP_KEY_EXPIRES --repo az-ld8-dems/ld8-website --body 2027-12-25
+```
+
+GitHub turns off scheduled workflows in a public repository after 60 days without activity in it; turn them back on under **Actions**.
+
 ### Past newsletters
 
 [`/news`](src/pages/news/index.astro) lists the newsletters already sent, newest first, each linked to its page in Mailchimp's archive
