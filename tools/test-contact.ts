@@ -12,6 +12,7 @@ const keep = (...parts: unknown[]) => {
   logged.push(parts.map(String).join(' '));
 };
 console.error = keep;
+console.info = keep;
 console.warn = keep;
 
 // The spreadsheet and Mailchimp, both made up.
@@ -181,7 +182,7 @@ assert.equal(visitorKey('2001:db8::1'), '2001:db8:0:0');
 assert.equal(visitorKey('::1'), '0:0:0:0');
 assert.equal(visitorKey(null), null);
 
-assert.equal(logged.length, 12);
+assert.equal(logged.length, 13);
 assert.ok(
   logged.every((line) => !/visitor@|sample|made-up|192\.0\.2/i.test(line)),
   `a log line holds the message or an IP address: ${logged.join(' | ')}`,
