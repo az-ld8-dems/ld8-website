@@ -16,8 +16,8 @@ const testOnly = {
 
 // Google Sheets for the volunteer spreadsheet, without a key: Google trusts this Worker to act as this service account (README → Volunteer
 // spreadsheet). Neither value is a secret. Cloudflare signs in only for the deployed Worker, so the tests use a made-up Google instead.
-const GOOGLE_PROJECT_NUMBER = '000000000000';
-const GOOGLE_SERVICE_ACCOUNT = 'website@not-set-yet.iam.gserviceaccount.com';
+const GOOGLE_PROJECT_NUMBER = '213712320762';
+const GOOGLE_SERVICE_ACCOUNT = 'website@ld8-website.iam.gserviceaccount.com';
 const deployedOnly = {
   GOOGLE_SHEETS: bindings.federatedCredential({
     provider: 'gcp',
