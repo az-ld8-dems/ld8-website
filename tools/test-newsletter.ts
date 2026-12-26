@@ -10,6 +10,10 @@ const keep = (...parts: unknown[]) => {
   logged.push(parts.map(String).join(' '));
 };
 console.error = keep;
+const done: string[] = [];
+console.info = (...parts: unknown[]) => {
+  done.push(parts.map(String).join(' '));
+};
 console.warn = keep;
 
 const mailchimp = sampleMailchimp();
@@ -67,6 +71,13 @@ assert.deepEqual(methods(), ['GET']);
 // ---- unsubscribed earlier: has to confirm again
 assert.deepEqual(await send({ email: MAILCHIMP.unsubscribed }), { status: 'sent' });
 assert.equal(mailchimp.contact(MAILCHIMP.unsubscribed)?.status, 'pending');
+assert.deepEqual(done, [
+  '[newsletter] a signup: was not on the list, now pending',
+  '[newsletter] a signup: was not on the list, now pending',
+  '[newsletter] a signup: was not on the list, now pending',
+  '[newsletter] a signup: already subscribed, nothing to do',
+  '[newsletter] a signup: was unsubscribed, now pending',
+]);
 methods();
 
 // ---- never reaches Mailchimp
@@ -85,7 +96,7 @@ assert.deepEqual(methods(), []);
 // ---- Mailchimp refuses, or can't be reached
 const refused = await send({ email: MAILCHIMP.refused });
 assert.equal(refused.status, 'error');
-assert.ok(logged.at(-1)?.includes('400 Member In Compliance State'), "Mailchimp's title is logged");
+assert.ok(logged.at(-1)?.includes('400 Member In Compliance State; was not on the list'), "Mailchimp's title is logged");
 assert.deepEqual(await send({ email: values.email }, { apiKey: 'made-up-wrong-us0' }), failed);
 assert.ok(logged.at(-1)?.includes('401 API Key Invalid'));
 assert.deepEqual(methods(), ['GET', 'PUT', 'GET'], 'nothing is added after a failed lookup');

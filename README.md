@@ -315,9 +315,10 @@ venue's Wi-Fi), 600 from everyone. When Mailchimp is briefly full, the site wait
    ```
 
 After the deploy, sign up from the live page with an address that isn't on the list. Check that the email comes, that the contact turns
-from pending to subscribed in Mailchimp after its link, and how the email looks: its wording is Mailchimp's, edited there with the
-audience's signup forms. If the page says you're not signed up yet, the Worker's logs have a line starting `[newsletter]` with
-Mailchimp's [error](https://mailchimp.com/developer/marketing/docs/errors/). Mailchimp can refuse an address that unsubscribed, bounced
+from pending to subscribed in Mailchimp after its link (Mailchimp hides pending ones), and how the email looks: its wording is Mailchimp's, edited there with the
+audience's signup forms. Each signup leaves a line in the Worker's logs, without the
+address: `[newsletter] a signup: was not on the list, now pending`, or `already subscribed, nothing to do`, when no email is sent. If the
+page says you're not signed up yet, the line has Mailchimp's [error](https://mailchimp.com/developer/marketing/docs/errors/). Mailchimp can refuse an address that unsubscribed, bounced
 or was permanently deleted; the page then gives the committee's address.
 
 ### Replacing the API key

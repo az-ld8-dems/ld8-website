@@ -61,8 +61,12 @@ async function addToAudience(values: NewsletterValues, account: MailchimpAccount
   // Someone already on the list stays as they are: "pending" would take them off it until they confirmed again.
   const known = await ask(`${member}?fields=status`, { headers });
   const contact = await readJson(known);
-  if (known.ok && contact.status === 'subscribed') return null;
   if (!known.ok && known.status !== 404) return describe(known, contact);
+  const before = known.ok ? statusOf(contact) : 'not on the list';
+  if (before === 'subscribed') {
+    console.info('[newsletter] a signup: already subscribed, nothing to do');
+    return null;
+  }
 
   // New, never confirmed, or unsubscribed earlier: all have to confirm. An audience can require fields this form doesn't ask for (an
   // address, a phone number); skip_merge_validation accepts the signup without them.
@@ -76,7 +80,16 @@ async function addToAudience(values: NewsletterValues, account: MailchimpAccount
       ...(values.firstName && { merge_fields: { FNAME: values.firstName } }),
     }),
   });
-  return added.ok ? null : describe(added, await readJson(added));
+  const answer = await readJson(added);
+  if (!added.ok) return `${describe(added, answer)}; was ${before}`;
+  // The one trace of a signup that worked, for when someone says the email never came.
+  console.info(`[newsletter] a signup: was ${before}, now ${statusOf(answer)}`);
+  return null;
+}
+
+/** Mailchimp's word for where a contact stands: subscribed, pending, unsubscribed, cleaned, archived. */
+function statusOf(contact: Record<string, unknown>): string {
+  return typeof contact.status === 'string' && /^[a-z]+$/.test(contact.status) ? contact.status : 'unknown';
 }
 
 /**
