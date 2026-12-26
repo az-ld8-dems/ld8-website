@@ -58,7 +58,7 @@ run with one.) Local secrets go in `.env` ([`.env.example`](.env.example)).
 | `npm run preview` | Build, then serve on the real Workers runtime |
 | `npm run deploy`  | Build, then `cf deploy --prebuilt`            |
 | `npm run typecheck` | `astro check` for the site, `tsc` for `tools/` |
-| `npm test`        | Unit tests: date formatting, PDF links, the calendar feed (recurring, moved and cancelled events), the precinct lookup and its data, the PC seat import, the address lookup, the contact form, the newsletter signup, the EmDash seed, the content files, Lighthouse budget rules |
+| `npm test`        | Unit tests: date formatting, PDF links, the calendar feed (recurring, moved and cancelled events), the precinct lookup and its data, the PC seat import, the address lookup, the contact form, the newsletter signup, the past newsletters, the EmDash seed, the content files, Lighthouse budget rules |
 | `npm run check`   | Biome lint + format (warnings fail); `npm run fix` applies safe fixes |
 | `npm run smoke`   | Playwright through every page with axe, light/dark, phone/desktop (`SMOKE_BROWSER=firefox\|webkit` for the others) |
 | `npm run links -- --url …` | Crawls a running site from its homepage: lists published pages nothing links to, and broken links (the smoke test does the same with made-up content) |
@@ -263,6 +263,29 @@ audience's signup forms. If the page says you're not signed up yet, the Worker's
 Mailchimp's [error](https://mailchimp.com/developer/marketing/docs/errors/). Mailchimp can refuse an address that unsubscribed, bounced
 or was permanently deleted; the page then gives the committee's address.
 
+### Replacing the API key
+
+Mailchimp's keys [stop working a year after they're made](https://mailchimp.com/help/about-api-keys/). Signups then fail, and News can't
+load past newsletters. Once [`mailchimp-key-reminder.yml`](ci-proposed/mailchimp-key-reminder.yml) is in `.github/workflows/`, it checks
+the date once a month and opens an issue with the steps when 60 days or fewer are left. The date is a repository variable, set by hand
+with each new key, to a year after it was made:
+
+```bash
+gh variable set MAILCHIMP_KEY_EXPIRES --repo az-ld8-dems/ld8-website --body 2027-12-25
+```
+
+GitHub turns off scheduled workflows in a public repository after 60 days without activity in it; turn them back on under **Actions**.
+
+### Past newsletters
+
+[`/news`](src/pages/news/index.astro) lists the newsletters already sent, newest first, each linked to its page in Mailchimp's archive
+([`src/lib/past-newsletters.ts`](src/lib/past-newsletters.ts)). It uses the same two secrets, asks for the latest 100, and keeps the
+answer for ten minutes, so a new one shows up within about that long after it's sent. Nobody has to post it.
+
+Only newsletters sent to the **whole audience** are listed. One sent to a segment, a tag or a group is left out, since it may be
+internal: to keep a mailing off the site, send it to a tag or segment. The Worker's logs say how many were left out (`[newsletter] past
+newsletters: 30 listed, 4 left out`).
+
 ## Loading the starting content
 
 The pages, officials and documents carried over from the old site are files in
@@ -436,7 +459,6 @@ turn on EmDash's i18n for that locale. English URLs don't change.
 ## Not done yet
 
 - Precinct finder: the representatives for each district, and links to the finder from the other pages
-- News: a link to the newsletter's public archive in Mailchimp (needs its address)
 - Cloudflare Turnstile on the contact form, if spam gets past the hidden field and the limits
 - `public/_headers` with CSP / `X-Frame-Options` / etc.
 - A broken-link check

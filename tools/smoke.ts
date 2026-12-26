@@ -104,9 +104,9 @@ function watch(page: Page, where: () => string, allowed: number[] = []): void {
   page.on('requestfailed', (r) => {
     const error = r.failure()?.errorText ?? '';
     // The precinct map loads its files after the page, and the browser fetches a font only when text first uses it, sometimes after
-    // the load event, as Firefox does the tab icon: leaving the page early cancels them (WebKit, Firefox), and that is not a failure.
-    // A missing file still fails, with a 404.
-    if (/^\/(?:(?:lib|tiles|fonts)\/|favicon\.svg$)/.test(new URL(r.url()).pathname) && /aborted|cancel/i.test(error)) return;
+    // the load event, as Firefox does the tab icon. Photos down the page load late too. Leaving the page early cancels them, and that is
+    // not a failure. A missing file still fails, with a 404, and every photo is loaded in full below.
+    if (/^\/(?:(?:lib|tiles|fonts)\/|favicon\.svg$|_image$)/.test(new URL(r.url()).pathname) && /aborted|cancel/i.test(error)) return;
     problem(where(), `request failed: ${r.url()} ${error}`);
   });
   page.on('response', (r) => {
@@ -221,6 +221,11 @@ try {
   await page.getByRole('link', { name: SAMPLE.post.title }).click();
   await page.waitForURL(`**/news/${SAMPLE.post.slug}`);
   expect(where, await page.getByRole('heading', { name: 'What happened' }).isVisible(), 'the post body has no heading');
+  // Past newsletters, from the made-up Mailchimp: dated in Arizona's time, and without the one sent to a part of the audience.
+  await page.goto(`${base}/news`);
+  const letter = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: MAILCHIMP.newsletter }) });
+  expect(where, ((await letter.textContent()) ?? '').includes('November 30, 2026'), 'the past newsletter or its date is missing');
+  expect(where, !(await page.content()).includes(MAILCHIMP.internal), 'a newsletter for a part of the audience shows');
   const draft = await page.request.get(`${base}/news/sample-draft`);
   expect(where, draft.status() === 404, `a draft post answers ${draft.status()}, not 404`);
 
