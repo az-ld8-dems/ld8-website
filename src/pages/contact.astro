@@ -11,8 +11,12 @@ import { type ContactField, type ContactValues, MAX_MESSAGE, sendContact } from 
 import { MAX_EMAIL, MAX_NAME, TRAP_FIELD } from '../lib/form';
 import { precinctById } from '../lib/precinct-finder';
 import { CONTACT_ADDRESS } from '../lib/site';
+import type { GoogleBinding } from '../lib/volunteer-sheet';
 
 const t = useTranslations(defaultLocale);
+// The smoke test's made-up Google, which only its build knows the address of.
+const standIn = (url: string | undefined): GoogleBinding | undefined =>
+  url ? { fetch: (address, init) => fetch(address.replace('https://sheets.googleapis.com', url), init) } : undefined;
 // From the precinct finder's "Contact your precinct's PCs" (?precinct=0014): the message starts by naming the precinct, so a
 // volunteer can pass it to its PCs. Anything that isn't an LD8 precinct code is ignored.
 const precinct = precinctById(Astro.url.searchParams.get('precinct') ?? undefined);
@@ -35,7 +39,7 @@ if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData().catch(() => new FormData());
   const result = await sendContact(form, {
     email: env.CONTACT_EMAIL,
-    volunteers: { account: env.GOOGLE_SERVICE_ACCOUNT, sheetId: env.VOLUNTEER_SHEET_ID, url: env.GOOGLE_URL },
+    volunteers: { google: env.GOOGLE_SHEETS ?? standIn(env.GOOGLE_URL), sheetId: env.VOLUNTEER_SHEET_ID },
     mailchimp: { apiKey: env.MAILCHIMP_API_KEY, audienceId: env.MAILCHIMP_AUDIENCE_ID, url: env.MAILCHIMP_URL },
     visitorLimit: env.CONTACT_VISITOR_LIMIT,
     formLimit: env.CONTACT_FORM_LIMIT,

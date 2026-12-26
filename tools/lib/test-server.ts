@@ -48,7 +48,6 @@ export async function startTestServer(): Promise<TestServer> {
     MAILCHIMP_API_KEY: MAILCHIMP.apiKey,
     MAILCHIMP_AUDIENCE_ID: MAILCHIMP.audienceId,
     GOOGLE_URL: `${feed.url}/google`,
-    GOOGLE_SERVICE_ACCOUNT: GOOGLE.account,
     VOLUNTEER_SHEET_ID: GOOGLE.sheetId,
   };
 
@@ -172,7 +171,7 @@ async function serveFixtures(): Promise<{ url: string; close(): Promise<void> }>
       for await (const chunk of req) sent += chunk;
       const { authorization } = req.headers;
       const { status, body } = url.pathname.startsWith('/google/')
-        ? google.answer(url.pathname.slice('/google'.length) + url.search, authorization, sent)
+        ? google.answer(url.pathname.slice('/google'.length) + url.search, sent)
         : mailchimp.answer(req.method ?? 'GET', url.pathname.slice('/mailchimp'.length), authorization, sent);
       res.writeHead(status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(body));

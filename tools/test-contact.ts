@@ -21,9 +21,7 @@ const services: typeof fetch = async (input, init) => {
   const url = new URL(String(input));
   const authorization = new Headers(init?.headers).get('Authorization') ?? undefined;
   const sent = String(init?.body ?? '');
-  const { status, body } = url.hostname.endsWith('.googleapis.com')
-    ? google.answer(url.pathname + url.search, authorization, sent)
-    : mailchimp.answer(init?.method ?? 'GET', url.pathname.replace('/3.0', ''), authorization, sent);
+  const { status, body } = mailchimp.answer(init?.method ?? 'GET', url.pathname.replace('/3.0', ''), authorization, sent);
   return Response.json(body, { status });
 };
 globalThis.fetch = services;
@@ -43,7 +41,7 @@ const failing = (error: unknown): EmailBinding => ({
 });
 const using = (email: EmailBinding | undefined, more: Partial<ContactServices> = {}): ContactServices => ({
   email,
-  volunteers: { account: GOOGLE.account, sheetId: GOOGLE.sheetId },
+  volunteers: { google: google.binding, sheetId: GOOGLE.sheetId },
   mailchimp: { apiKey: MAILCHIMP.apiKey, audienceId: MAILCHIMP.audienceId },
   visitorLimit: undefined,
   formLimit: undefined,
@@ -98,10 +96,8 @@ outbox.splice(0);
 globalThis.fetch = async () => {
   throw new TypeError(good.email);
 };
-assert.deepEqual(await sendContact(form({ ...good, volunteer: 'yes', newsletter: 'yes' }), using(working)), {
-  status: 'sent',
-  confirm: false,
-});
+const noSheet = using(working, { volunteers: { google: google.binding, sheetId: 'another-sheet' } });
+assert.deepEqual(await sendContact(form({ ...good, volunteer: 'yes', newsletter: 'yes' }), noSheet), { status: 'sent', confirm: false });
 globalThis.fetch = services;
 const [byHand] = outbox.splice(0);
 assert.ok(byHand?.text.includes('NOT added to the volunteer spreadsheet'));

@@ -243,26 +243,54 @@ When someone ticks **Volunteer**, or writes "volunteer" in the message, their me
 of the two it was. The email still goes to the inbox, with "Volunteer" in its subject. If the row can't be added, the email says to add
 them by hand. `/contact?volunteer` opens the form with the box ticked.
 
-The site signs in to Google as a **service account**: a robot that can open only the files shared with it. **Set it up before merging**; a
-deploy stops while a secret named in `cloudflare.config.ts` has never been set. Use the committee's Google account, not a person's:
+The site acts as a Google **service account**: a robot that can open only the files shared with it. No key is stored anywhere. Google is
+told to trust this one Cloudflare Worker, and Cloudflare signs each request in
+([federated credentials](https://developers.cloudflare.com/workers/configuration/federated-credentials/google-cloud/), in open beta since
+December 2026). **Set it up before merging**, in the committee's Google account:
 
 1. **Spreadsheet.** Make one, with these headings in the first row of the first tab: Date, Name, Email, Message, How we know. Its ID is the
-   long part of its address, between `/d/` and `/edit`.
-2. **Project.** At [console.cloud.google.com](https://console.cloud.google.com/), create a project named "LD8 website". Under **APIs &
-   Services > Library**, find **Google Sheets API** and enable it.
-3. **Service account.** Under **IAM & Admin > Service Accounts**, create one named "website". Skip the optional roles.
-4. **Share the spreadsheet** with the service account's email address (it ends in `.iam.gserviceaccount.com`) as an **Editor**, with
-   "Notify people" unticked. Share it only with people who should see volunteers' details.
-5. **Key.** Open the service account, then **Keys > Add key > Create new key > JSON**. A file downloads, once.
-6. **Give both to the Worker**, then delete the file:
+   long part of its address, between `/d/` and `/edit`. Give it to the Worker:
 
    ```bash
    npx cf workers secrets update VOLUNTEER_SHEET_ID --worker azld8dems --type secret_text
-   npx cf workers secrets update GOOGLE_SERVICE_ACCOUNT --worker azld8dems --type secret_text --text "$(cat ~/Downloads/<the file>.json)"
    ```
 
-After the deploy, send a message with the box ticked and check the row. If it's missing, the Worker's logs have a line starting `[contact]`:
-`PERMISSION_DENIED` means the spreadsheet isn't shared with the service account, or the Sheets API isn't enabled.
+2. **Project.** At [console.cloud.google.com](https://console.cloud.google.com/), create a project named "LD8 website".
+3. **Cloudflare's two IDs.** `npx wrangler whoami` prints the account ID. `npx cf workers get azld8dems` prints the Worker's `id`. (A Worker
+   that is deleted and made again gets a new one, and Google has to be told.)
+4. **Trust.** Open Cloud Shell, the terminal in Google's console (the `>_` button), with the project selected. Set the two IDs, then paste
+   the rest:
+
+   ```bash
+   ACCOUNT_ID=<Cloudflare account ID>
+   WORKER_ID=<Worker ID>
+   ```
+
+   ```bash
+   PROJECT_ID=$(gcloud config get-value project)
+   NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+   ROBOT="website@$PROJECT_ID.iam.gserviceaccount.com"
+   gcloud services enable sheets.googleapis.com iam.googleapis.com sts.googleapis.com iamcredentials.googleapis.com
+   gcloud iam service-accounts describe "$ROBOT" >/dev/null 2>&1 || gcloud iam service-accounts create website --display-name="LD8 website"
+   gcloud iam workload-identity-pools create workers --location=global --display-name="Cloudflare Workers"
+   gcloud iam workload-identity-pools providers create-oidc cloudflare --location=global --workload-identity-pool=workers \
+     --issuer-uri="https://oidc.cloudflare.com/accounts/$ACCOUNT_ID/federated" \
+     --attribute-mapping="google.subject=assertion.sub" \
+     --attribute-condition="assertion.sub == 'worker:$WORKER_ID' && assertion.execution == 'deployed'"
+   gcloud iam service-accounts add-iam-policy-binding "$ROBOT" --role=roles/iam.workloadIdentityUser \
+     --member="principal://iam.googleapis.com/projects/$NUMBER/locations/global/workloadIdentityPools/workers/subject/worker:$WORKER_ID"
+   echo "Project number: $NUMBER"; echo "Service account: $ROBOT"
+   ```
+
+5. **Share the spreadsheet** with the service account it prints, as an **Editor**, with "Notify people" unticked. Share it only with
+   people who should see volunteers' details.
+6. **Configuration.** Put the project number and the service account in `cloudflare.config.ts` (`GOOGLE_PROJECT_NUMBER`,
+   `GOOGLE_SERVICE_ACCOUNT`). They aren't secrets. `npm test` fails until they're filled in.
+
+This can't be tried on a development machine: Cloudflare signs in only for the deployed Worker. After the deploy, send a message with the box
+ticked and check the row. If it's missing, the Worker's logs have a line starting `[contact]`. `PERMISSION_DENIED` means the spreadsheet
+isn't shared with the service account, or the Sheets API isn't enabled; a code starting `gcp_` means Google didn't accept the sign-in
+([what each means](https://developers.cloudflare.com/workers/configuration/federated-credentials/google-cloud/)).
 
 ## Newsletter
 

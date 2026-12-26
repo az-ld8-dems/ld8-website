@@ -14,6 +14,19 @@ const testOnly = {
   GOOGLE_URL: bindings.secret(),
 };
 
+// Google Sheets for the volunteer spreadsheet, without a key: Google trusts this Worker to act as this service account (README → Volunteer
+// spreadsheet). Neither value is a secret. Cloudflare signs in only for the deployed Worker, so the tests use a made-up Google instead.
+const GOOGLE_PROJECT_NUMBER = '000000000000';
+const GOOGLE_SERVICE_ACCOUNT = 'website@not-set-yet.iam.gserviceaccount.com';
+const deployedOnly = {
+  GOOGLE_SHEETS: bindings.federatedCredential({
+    provider: 'gcp',
+    workloadIdentityProvider: `projects/${GOOGLE_PROJECT_NUMBER}/locations/global/workloadIdentityPools/workers/providers/cloudflare`,
+    serviceAccount: GOOGLE_SERVICE_ACCOUNT,
+    scopes: ['https://www.googleapis.com/auth/spreadsheets'],
+  }),
+};
+
 export default defineConfig(({ mode }) => ({
   worker: {
     name: 'azld8dems',
@@ -51,9 +64,7 @@ export default defineConfig(({ mode }) => ({
       // count as one visitor on the venue's Wi-Fi. A namespace is any number not used by another limiter in the account.
       CONTACT_VISITOR_LIMIT: bindings.rateLimit({ namespace: '8001', simple: { limit: 30, period: 60 } }),
       CONTACT_FORM_LIMIT: bindings.rateLimit({ namespace: '8002', simple: { limit: 120, period: 60 } }),
-      // The contact form's volunteer spreadsheet (src/lib/volunteer-sheet.ts): the Google service account's JSON key, and the spreadsheet's
-      // ID. Set outside this file, before deploying (README → Volunteer spreadsheet).
-      GOOGLE_SERVICE_ACCOUNT: bindings.secret(),
+      // The ID of the volunteer spreadsheet (src/lib/volunteer-sheet.ts). Set outside this file, before deploying.
       VOLUNTEER_SHEET_ID: bindings.secret(),
       // The newsletter form (src/lib/newsletter.ts): the Mailchimp API key, and the ID of the audience people are added to. Set outside
       // this file like the key above, and before deploying: a deploy stops when a declared secret has never been set.
@@ -63,7 +74,7 @@ export default defineConfig(({ mode }) => ({
       // may sign up at once at an event, and everyone on the venue's Wi-Fi can count as one visitor.
       NEWSLETTER_VISITOR_LIMIT: bindings.rateLimit({ namespace: '8003', simple: { limit: 300, period: 60 } }),
       NEWSLETTER_FORM_LIMIT: bindings.rateLimit({ namespace: '8004', simple: { limit: 600, period: 60 } }),
-      ...(mode === 'test' ? testOnly : {}),
+      ...(mode === 'test' ? testOnly : deployedOnly),
     },
   },
 }));

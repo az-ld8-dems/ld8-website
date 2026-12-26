@@ -14,6 +14,14 @@ for (const mode of ['production', 'test']) {
   );
 }
 
+// The Google project and service account behind the volunteer spreadsheet have to be real ones before a deploy.
+const deployed = JSON.stringify(config({ mode: 'production', isPreview: false }).worker?.env);
+assert.match(deployed, /"workloadIdentityProvider"/);
+assert.ok(
+  !deployed.match(/projects\/0+\/|not-set-yet/),
+  'fill in GOOGLE_PROJECT_NUMBER and GOOGLE_SERVICE_ACCOUNT in cloudflare.config.ts (README, Volunteer spreadsheet)',
+);
+
 const source = readFileSync(new URL('../cloudflare.config.ts', import.meta.url), 'utf8');
 const local = [...source.matchAll(/(?:from|import)\s*\(?\s*['"]([./][^'"]*)['"]/g)].map((match) => match[1]);
 assert.deepEqual(local, [], 'cloudflare.config.ts must not import local files: the dev server would refuse to serve them');
