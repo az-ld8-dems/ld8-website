@@ -65,7 +65,7 @@ const pages: { path: string; shows: string; status?: number }[] = [
   { path: `/documents/${SAMPLE.document.slug}`, shows: 'Article I. Name' },
   { path: `/${SAMPLE.page.slug}`, shows: 'Made-up resources.' },
   { path: '/contact', shows: 'Send message' },
-  { path: '/contact?sent', shows: 'Send another message' },
+  { path: '/contact?sent&newsletter', shows: 'we’ve also sent you an email with a link to confirm' },
   { path: '/newsletter', shows: 'Sign up' },
   { path: '/newsletter?sent', shows: 'Sign up another address' },
   { path: '/find-your-precinct', shows: 'Find my precinct' },
@@ -516,7 +516,9 @@ try {
   await plain.getByLabel(/Your name/).fill('Sample Visitor');
   await plain.getByLabel(/Email address/).fill('visitor@example.com');
   await plain.getByLabel(/Message/).fill('A made-up message.');
-  await Promise.all([plain.waitForURL('**/contact?sent'), plain.getByRole('button', { name: 'Send message' }).click()]);
+  await plain.getByRole('checkbox', { name: 'Volunteer' }).check();
+  await plain.getByRole('checkbox', { name: 'Get the newsletter by email' }).check();
+  await Promise.all([plain.waitForURL('**/contact?sent&newsletter'), plain.getByRole('button', { name: 'Send message' }).click()]);
   expect(where, await plain.getByRole('heading', { level: 1, name: 'Message sent' }).isVisible(), 'no confirmation after sending');
   // The newsletter, against a made-up Mailchimp (tools/lib/sample-mailchimp.ts).
   where = 'newsletter: sent';
@@ -582,27 +584,38 @@ try {
   expect(where, crossSignup.status === 403, `a signup posted from another site answers ${crossSignup.status}, not 403`);
 
   // Too many messages from one visitor. The limiter's minutes follow the clock, so a new one can start once along the way: twice the
-  // limit and one more is always too many. The address is made up, so the messages sent above don't count.
+  // limit is always too many. The address is made up, so the messages sent above don't count.
   where = 'contact: too many';
-  const manyCtx = await browser.newContext({ extraHTTPHeaders: { 'CF-Connecting-IP': '203.0.113.7' } });
+  const visitor = { 'CF-Connecting-IP': '203.0.113.7' };
+  const fields = { name: 'Sample Visitor', email: 'visitor@example.com', message: 'A made-up message to keep.' };
+  let status = 0;
+  for (let i = 0; i < 62 && status !== 429; i++) {
+    const answer = await fetch(`${base}/contact`, {
+      method: 'POST',
+      headers: visitor,
+      body: new URLSearchParams(fields),
+      redirect: 'manual',
+    });
+    await answer.arrayBuffer();
+    status = answer.status;
+  }
+  expect(where, status === 429, `the last of 62 messages in a row answers ${status}, not 429`);
+  const manyCtx = await browser.newContext({ extraHTTPHeaders: visitor });
   const many = await manyCtx.newPage();
   watch(many, () => where, [429]);
-  let status = 0;
-  for (let i = 0; i < 7 && status !== 429; i++) {
-    await many.goto(`${base}/contact`);
-    await many.getByLabel(/Your name/).fill('Sample Visitor');
-    await many.getByLabel(/Email address/).fill('visitor@example.com');
-    await many.getByLabel(/Message/).fill('A made-up message to keep.');
-    const [answer] = await Promise.all([
-      many.waitForResponse((r) => r.request().method() === 'POST'),
-      many.getByRole('button', { name: 'Send message' }).click(),
-    ]);
-    status = answer.status();
-    await many.getByRole('heading', { name: status === 429 ? 'Please wait a minute' : 'Message sent' }).waitFor();
-  }
-  expect(where, status === 429, `the last of 7 messages in a row answers ${status}, not 429`);
-  if (status === 429) {
-    expect(where, (await many.getByLabel(/Message/).inputValue()) === 'A made-up message to keep.', 'the message is not kept');
+  await many.goto(`${base}/contact?volunteer`);
+  await many.getByLabel(/Your name/).fill(fields.name);
+  await many.getByLabel(/Email address/).fill(fields.email);
+  await many.getByLabel(/Message/).fill(fields.message);
+  const [refused] = await Promise.all([
+    many.waitForResponse((r) => r.request().method() === 'POST'),
+    many.getByRole('button', { name: 'Send message' }).click(),
+  ]);
+  // Unless a new minute began just now, which lets it through.
+  if (refused.status() === 429) {
+    await many.getByRole('heading', { name: 'Please wait a minute' }).waitFor();
+    expect(where, (await many.getByLabel(/Message/).inputValue()) === fields.message, 'the message is not kept');
+    expect(where, await many.getByRole('checkbox', { name: 'Volunteer' }).isChecked(), 'the ticked box is not kept');
     await check(many, where);
   }
   await manyCtx.close();

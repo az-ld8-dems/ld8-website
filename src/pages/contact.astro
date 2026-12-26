@@ -1,13 +1,13 @@
 ---
 /**
  * The contact form: a plain form this page answers itself, so it works without JavaScript. A message is emailed to the committee's
- * inbox (src/lib/contact.ts) and kept nowhere else. A sent message redirects to ?sent, so reloading the page doesn't send it again.
+ * inbox, and a volunteer's added to the committee's spreadsheet (src/lib/contact.ts); the site keeps neither. A sent message redirects to ?sent, so reloading the page doesn't send it again.
  */
 import { env } from 'cloudflare:workers';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
-import { type ContactField, MAX_MESSAGE, sendContact } from '../lib/contact';
+import { type ContactField, type ContactValues, MAX_MESSAGE, sendContact } from '../lib/contact';
 import { MAX_EMAIL, MAX_NAME, TRAP_FIELD } from '../lib/form';
 import { precinctById } from '../lib/precinct-finder';
 import { CONTACT_ADDRESS } from '../lib/site';
@@ -16,10 +16,13 @@ const t = useTranslations(defaultLocale);
 // From the precinct finder's "Contact your precinct's PCs" (?precinct=0014): the message starts by naming the precinct, so a
 // volunteer can pass it to its PCs. Anything that isn't an LD8 precinct code is ignored.
 const precinct = precinctById(Astro.url.searchParams.get('precinct') ?? undefined);
-let values = {
+// Links that ask for volunteers come with the box ticked (/contact?volunteer).
+let values: ContactValues = {
   name: '',
   email: '',
   message: precinct ? `${t('contact.pcMessage')} ${precinct.number} (${precinct.name}).\n\n` : '',
+  volunteer: Astro.url.searchParams.has('volunteer'),
+  newsletter: false,
 };
 let invalid: ContactField[] = [];
 let notSent: 'limited' | 'error' | null = null;
@@ -32,11 +35,13 @@ if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData().catch(() => new FormData());
   const result = await sendContact(form, {
     email: env.CONTACT_EMAIL,
+    volunteers: { account: env.GOOGLE_SERVICE_ACCOUNT, sheetId: env.VOLUNTEER_SHEET_ID, url: env.GOOGLE_URL },
+    mailchimp: { apiKey: env.MAILCHIMP_API_KEY, audienceId: env.MAILCHIMP_AUDIENCE_ID, url: env.MAILCHIMP_URL },
     visitorLimit: env.CONTACT_VISITOR_LIMIT,
     formLimit: env.CONTACT_FORM_LIMIT,
     ip: Astro.request.headers.get('CF-Connecting-IP'),
   });
-  if (result.status === 'sent') return Astro.redirect('/contact?sent', 303);
+  if (result.status === 'sent') return Astro.redirect(result.confirm ? '/contact?sent&newsletter' : '/contact?sent', 303);
   values = result.values;
   if (result.status === 'invalid') {
     invalid = result.fields;
@@ -73,6 +78,7 @@ const outcome = sent ? t('contact.sentTitle') : problemTitle;
       <>
         <h1>{t('contact.sentTitle')}</h1>
         <p>{t('contact.sent')}</p>
+        {Astro.url.searchParams.has('newsletter') && <p>{t('contact.sentNewsletter')}</p>}
         <p>
           <a href="/contact">{t('contact.sendAnother')}</a>
         </p>
@@ -151,6 +157,20 @@ const outcome = sent ? t('contact.sentTitle') : problemTitle;
             >{values.message}</textarea>
           </div>
 
+          <fieldset class="contact-form__choices">
+            <legend>{t('contact.choices')}</legend>
+            <label class="choice">
+              <input type="checkbox" name="volunteer" value="yes" checked={values.volunteer} aria-describedby="volunteer-hint" />
+              {t('contact.volunteer')}
+            </label>
+            <p id="volunteer-hint" class="field__hint">{t('contact.volunteerHint')}</p>
+            <label class="choice">
+              <input type="checkbox" name="newsletter" value="yes" checked={values.newsletter} aria-describedby="newsletter-hint" />
+              {t('contact.newsletter')}
+            </label>
+            <p id="newsletter-hint" class="field__hint">{t('newsletter.emailHint')}</p>
+          </fieldset>
+
           {/* For spam scripts, which fill in every field (src/lib/form.ts): never shown, read out or reached with the keyboard. */}
           <div hidden>
             <label for={TRAP_FIELD}>{t('contact.trap')}</label>
@@ -171,5 +191,14 @@ const outcome = sent ? t('contact.sentTitle') : problemTitle;
     display: grid;
     gap: var(--space-lg);
     max-width: var(--container-narrow);
+  }
+  .contact-form__choices {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .contact-form__choices legend {
+    padding: 0;
+    font-weight: 600;
   }
 </style>

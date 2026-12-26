@@ -5,12 +5,13 @@
 import { bindings, defineConfig, triggers } from 'cf/config';
 
 // The smoke test and Lighthouse run a build made with `--mode test` (`npm run build:test`, tools/lib/test-server.ts), which points the
-// site at a made-up calendar feed, geocoder and Mailchimp. Locally, a Worker only gets a value from the environment for a declared secret, so
-// these three are declared in that mode only: production never mentions them.
+// site at a made-up calendar feed, geocoder, Mailchimp and Google Sheets. Locally, a Worker only gets a value from the environment for a declared secret, so
+// these four are declared in that mode only: production never mentions them.
 const testOnly = {
   CALENDAR_FEED_URL: bindings.secret(),
   GEOCODER_URL: bindings.secret(),
   MAILCHIMP_URL: bindings.secret(),
+  GOOGLE_URL: bindings.secret(),
 };
 
 export default defineConfig(({ mode }) => ({
@@ -46,9 +47,14 @@ export default defineConfig(({ mode }) => ({
       // locally in `.env`.
       EMDASH_ENCRYPTION_KEY: bindings.secret(),
       // The contact form's limits, in messages a minute: from one visitor, and from everyone together. Cloudflare counts them
-      // separately in each of its locations, so they're approximate. A namespace is any number not used by another limiter in the account.
-      CONTACT_VISITOR_LIMIT: bindings.rateLimit({ namespace: '8001', simple: { limit: 3, period: 60 } }),
-      CONTACT_FORM_LIMIT: bindings.rateLimit({ namespace: '8002', simple: { limit: 20, period: 60 } }),
+      // separately in each of its locations, so they're approximate. High enough for a table of new volunteers at an event, who can all
+      // count as one visitor on the venue's Wi-Fi. A namespace is any number not used by another limiter in the account.
+      CONTACT_VISITOR_LIMIT: bindings.rateLimit({ namespace: '8001', simple: { limit: 30, period: 60 } }),
+      CONTACT_FORM_LIMIT: bindings.rateLimit({ namespace: '8002', simple: { limit: 120, period: 60 } }),
+      // The contact form's volunteer spreadsheet (src/lib/volunteer-sheet.ts): the Google service account's JSON key, and the spreadsheet's
+      // ID. Set outside this file, before deploying (README → Volunteer spreadsheet).
+      GOOGLE_SERVICE_ACCOUNT: bindings.secret(),
+      VOLUNTEER_SHEET_ID: bindings.secret(),
       // The newsletter form (src/lib/newsletter.ts): the Mailchimp API key, and the ID of the audience people are added to. Set outside
       // this file like the key above, and before deploying: a deploy stops when a declared secret has never been set.
       MAILCHIMP_API_KEY: bindings.secret(),

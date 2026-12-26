@@ -1,8 +1,14 @@
 // The contact form's message: checked, turned into an email, and handed to Cloudflare's email binding (CONTACT_EMAIL in
-// cloudflare.config.ts), which delivers it to the committee's inbox. Nothing here stores the message or logs what's in it. Pure apart
-// from the binding it's given, so Node's tests (tools/test-contact.ts) run it with a made-up one.
+// cloudflare.config.ts), which delivers it to the committee's inbox. A volunteer's message also becomes a row in the committee's
+// spreadsheet (volunteer-sheet.ts), and someone who asked for the newsletter gets its email to confirm (newsletter.ts). The email always
+// goes, and says when either of those failed, so nobody is lost. Nothing here logs what's in a message. Pure apart from the binding it's
+// given and fetch, so Node's tests (tools/test-contact.ts) run it with made-up ones.
 import { errorCode, isEmail, limitedBy, MAX_NAME, oneLine, type RateLimits, TRAP_FIELD, text } from './form.ts';
+import { arizonaDay } from './format.ts';
+import type { MailchimpAccount } from './mailchimp.ts';
+import { askToConfirm } from './newsletter.ts';
 import { CONTACT_ADDRESS, CONTACT_SENDER } from './site.ts';
+import { addRow, type VolunteerSheet } from './volunteer-sheet.ts';
 
 export const MAX_MESSAGE = 5000;
 
@@ -20,13 +26,18 @@ export interface EmailBinding {
 /** What sending needs from the Worker (cloudflare.config.ts) and the request. */
 export interface ContactServices extends RateLimits {
   email: EmailBinding | undefined;
+  volunteers: VolunteerSheet;
+  mailchimp: MailchimpAccount;
 }
 
 export type ContactField = 'name' | 'email' | 'message';
-export type ContactValues = Record<ContactField, string>;
+/** The two checkboxes. Their names in the form too. */
+export type ContactChoice = 'volunteer' | 'newsletter';
+export type ContactValues = Record<ContactField, string> & Record<ContactChoice, boolean>;
 
 export type ContactResult =
-  | { status: 'sent' }
+  /** `confirm`: Mailchimp is emailing them a link to confirm the newsletter. */
+  | { status: 'sent'; confirm: boolean }
   /** `fields` are the ones to fix, in the form's order. */
   | { status: 'invalid'; values: ContactValues; fields: ContactField[] }
   /** Too many messages in the last minute, from this visitor or from everyone. */
@@ -40,11 +51,13 @@ export async function sendContact(form: FormData, services: ContactServices): Pr
     name: oneLine(text(form, 'name')),
     email: oneLine(text(form, 'email')),
     message: text(form, 'message').replace(/\r\n?/g, '\n').trim(),
+    volunteer: form.has('volunteer'),
+    newsletter: form.has('newsletter'),
   };
   // The script gets the same answer as a person, so it learns nothing.
   if (text(form, TRAP_FIELD) !== '') {
     console.warn('[contact] a message was dropped: the hidden field was filled in');
-    return { status: 'sent' };
+    return { status: 'sent', confirm: values.newsletter };
   }
   const fields: ContactField[] = [];
   if (values.name === '' || values.name.length > MAX_NAME) fields.push('name');
@@ -62,19 +75,38 @@ export async function sendContact(form: FormData, services: ContactServices): Pr
     console.error('[contact] the CONTACT_EMAIL binding is missing');
     return { status: 'error', values };
   }
+  // Many people offer to help in the message and miss the box.
+  const volunteer = values.volunteer ? 'Ticked the box' : /\bvolunteer/i.test(values.message) ? 'Mentioned in the message' : null;
+  const [listed, confirm] = await Promise.all([
+    volunteer !== null && addVolunteer(values, volunteer, services.volunteers),
+    values.newsletter && askToConfirm({ email: values.email, firstName: '' }, services.mailchimp),
+  ]);
+  const notes = [
+    volunteer &&
+      `Volunteer: ${volunteer.toLowerCase()}. ${listed ? 'Added to the volunteer spreadsheet.' : 'NOT added to the volunteer spreadsheet (it failed): please add them by hand.'}`,
+    values.newsletter &&
+      `Newsletter: ${confirm ? 'asked for it. Mailchimp handles the rest.' : 'asked for it, but signing them up failed: please add them in Mailchimp.'}`,
+  ].filter((note) => note);
   try {
     await services.email.send({
       to: CONTACT_ADDRESS,
       from: { email: CONTACT_SENDER, name: 'LD8 website' },
       // "Reply" in the inbox answers the visitor.
       replyTo: { email: values.email, name: values.name },
-      subject: `Website message from ${values.name}`,
-      text: `${values.message}\n\n--\nFrom: ${values.name} <${values.email}>\nSent with the website's contact form. Reply to this email to answer.\n`,
+      subject: `${volunteer ? 'Volunteer: website' : 'Website'} message from ${values.name}`,
+      text: `${values.message}\n\n--\n${notes.map((note) => `${note}\n`).join('')}From: ${values.name} <${values.email}>\nSent with the website's contact form. Reply to this email to answer.\n`,
     });
-    return { status: 'sent' };
+    return { status: 'sent', confirm };
   } catch (error) {
     // Cloudflare's error code only: its message can hold an address.
     console.error(`[contact] the message was not sent (${errorCode(error)})`);
     return { status: 'error', values };
   }
+}
+
+/** The spreadsheet's columns: date (Arizona's), name, email address, message, and how we know. False when it failed, which it logs. */
+async function addVolunteer({ name, email, message }: ContactValues, how: string, sheet: VolunteerSheet): Promise<boolean> {
+  const problem = await addRow([arizonaDay(new Date()), name, email, message, how], sheet).catch(errorCode);
+  if (problem !== null) console.error(`[contact] a volunteer was not added to the spreadsheet (${problem})`);
+  return problem === null;
 }

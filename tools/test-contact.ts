@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { type ContactServices, type EmailBinding, MAX_MESSAGE, sendContact } from '../src/lib/contact.ts';
 import { MAX_NAME, type RateLimiter, TRAP_FIELD, visitorKey } from '../src/lib/form.ts';
 import { CONTACT_ADDRESS, CONTACT_SENDER } from '../src/lib/site.ts';
+import { GOOGLE, sampleGoogle } from './lib/sample-google.ts';
+import { MAILCHIMP, sampleMailchimp } from './lib/sample-mailchimp.ts';
 
 const logged: string[] = [];
 const keep = (...parts: unknown[]) => {
@@ -11,6 +13,20 @@ const keep = (...parts: unknown[]) => {
 };
 console.error = keep;
 console.warn = keep;
+
+// The spreadsheet and Mailchimp, both made up.
+const google = sampleGoogle();
+const mailchimp = sampleMailchimp();
+const services: typeof fetch = async (input, init) => {
+  const url = new URL(String(input));
+  const authorization = new Headers(init?.headers).get('Authorization') ?? undefined;
+  const sent = String(init?.body ?? '');
+  const { status, body } = url.hostname.endsWith('.googleapis.com')
+    ? google.answer(url.pathname + url.search, authorization, sent)
+    : mailchimp.answer(init?.method ?? 'GET', url.pathname.replace('/3.0', ''), authorization, sent);
+  return Response.json(body, { status });
+};
+globalThis.fetch = services;
 
 type Email = Parameters<EmailBinding['send']>[0];
 const outbox: Email[] = [];
@@ -27,6 +43,8 @@ const failing = (error: unknown): EmailBinding => ({
 });
 const using = (email: EmailBinding | undefined, more: Partial<ContactServices> = {}): ContactServices => ({
   email,
+  volunteers: { account: GOOGLE.account, sheetId: GOOGLE.sheetId },
+  mailchimp: { apiKey: MAILCHIMP.apiKey, audienceId: MAILCHIMP.audienceId },
   visitorLimit: undefined,
   formLimit: undefined,
   ip: null,
@@ -40,7 +58,7 @@ const form = (fields: Record<string, string>) => {
 };
 
 // ---- a good message
-assert.deepEqual(await sendContact(form(good), using(working)), { status: 'sent' });
+assert.deepEqual(await sendContact(form(good), using(working)), { status: 'sent', confirm: false });
 const [email] = outbox.splice(0);
 assert.ok(email);
 assert.equal(email.to, CONTACT_ADDRESS);
@@ -55,6 +73,39 @@ await sendContact(form({ ...good, name: 'Sample\r\nBcc: other@example.com' }), u
 const [folded] = outbox.splice(0);
 assert.equal(folded?.subject, 'Website message from Sample Bcc: other@example.com');
 assert.equal(folded?.replyTo.name, 'Sample Bcc: other@example.com');
+
+// ---- volunteers: a row in the spreadsheet, and the email says so
+assert.equal(google.rows.length, 0, 'an ordinary message is not in the spreadsheet');
+assert.deepEqual(await sendContact(form({ ...good, volunteer: 'yes' }), using(working)), { status: 'sent', confirm: false });
+const [ticked] = outbox.splice(0);
+assert.equal(ticked?.subject, 'Volunteer: website message from Sample Visitor');
+assert.ok(ticked?.text.includes('ticked the box. Added to the volunteer spreadsheet.'));
+const [row] = google.rows.splice(0);
+assert.match(row?.[0] ?? '', /^\d{4}-\d{2}-\d{2}$/);
+assert.deepEqual(row?.slice(1), [good.name, good.email, 'A made-up message.\nSecond line.', 'Ticked the box']);
+await sendContact(form({ ...good, message: 'I could be VOLUNTEERING on weekends' }), using(working));
+assert.equal(google.rows.splice(0)[0]?.[4], 'Mentioned in the message');
+await sendContact(form({ ...good, volunteer: 'yes', email: 'not an address' }), using(working));
+await sendContact(form({ ...good, volunteer: 'yes', [TRAP_FIELD]: 'spam' }), using(working));
+assert.equal(google.rows.length, 0, 'a form to fix, or a spam script, adds no row');
+
+// ---- the newsletter: asked to confirm
+assert.deepEqual(await sendContact(form({ ...good, newsletter: 'yes' }), using(working)), { status: 'sent', confirm: true });
+assert.deepEqual(mailchimp.contact(good.email), { status: 'pending' });
+
+// ---- when either fails, the message still goes, and says what to do by hand
+outbox.splice(0);
+globalThis.fetch = async () => {
+  throw new TypeError(good.email);
+};
+assert.deepEqual(await sendContact(form({ ...good, volunteer: 'yes', newsletter: 'yes' }), using(working)), {
+  status: 'sent',
+  confirm: false,
+});
+globalThis.fetch = services;
+const [byHand] = outbox.splice(0);
+assert.ok(byHand?.text.includes('NOT added to the volunteer spreadsheet'));
+assert.ok(byHand?.text.includes('please add them in Mailchimp'));
 
 // ---- refused, and not sent
 const refused = async (change: Record<string, string>) => {
@@ -77,17 +128,20 @@ for (const address of [
   assert.deepEqual(await refused({ email: address }), ['email'], address);
 assert.deepEqual(await sendContact(new FormData(), using(working)), {
   status: 'invalid',
-  values: { name: '', email: '', message: '' },
+  values: { name: '', email: '', message: '', volunteer: false, newsletter: false },
   fields: ['name', 'email', 'message'],
 });
 assert.equal(outbox.length, 0, 'nothing refused was sent');
 
 // ---- the hidden field: looks sent, isn't
-assert.deepEqual(await sendContact(form({ ...good, [TRAP_FIELD]: 'spam' }), using(working)), { status: 'sent' });
+assert.deepEqual(await sendContact(form({ ...good, [TRAP_FIELD]: 'spam' }), using(working)), { status: 'sent', confirm: false });
 assert.equal(outbox.length, 0);
 
 // ---- failures keep what was typed
-const kept = { status: 'error', values: { ...good, message: 'A made-up message.\nSecond line.' } };
+const kept = {
+  status: 'error',
+  values: { ...good, message: 'A made-up message.\nSecond line.', volunteer: false, newsletter: false },
+};
 const refusal = Object.assign(new Error(`could not send for ${good.email}`), { code: 'E_RECIPIENT_NOT_ALLOWED' });
 assert.deepEqual(await sendContact(form(good), using(failing(refusal))), kept);
 assert.ok(logged.at(-1)?.includes('E_RECIPIENT_NOT_ALLOWED'), "Cloudflare's code is logged");
@@ -131,7 +185,7 @@ assert.equal(visitorKey('2001:db8::1'), '2001:db8:0:0');
 assert.equal(visitorKey('::1'), '0:0:0:0');
 assert.equal(visitorKey(null), null);
 
-assert.equal(logged.length, 9);
+assert.equal(logged.length, 12);
 assert.ok(
   logged.every((line) => !/visitor@|sample|made-up|192\.0\.2/i.test(line)),
   `a log line holds the message or an IP address: ${logged.join(' | ')}`,

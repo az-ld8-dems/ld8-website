@@ -4,7 +4,8 @@
 // The API: https://mailchimp.com/developer/marketing/api/list-members/
 import { createHash } from 'node:crypto';
 import { errorCode, isEmail, limitedBy, MAX_NAME, oneLine, type RateLimits, TRAP_FIELD, text } from './form.ts';
-import { describe, type MailchimpAccount, mailchimpApi, readJson } from './mailchimp.ts';
+import { readJson } from './json.ts';
+import { describe, type MailchimpAccount, mailchimpApi } from './mailchimp.ts';
 
 const TIMEOUT_MS = 10_000;
 /** How often to ask again when Mailchimp is full, and about how long to wait, longer each time. */
@@ -40,10 +41,14 @@ export async function signUp(form: FormData, services: NewsletterServices): Prom
     console.warn(`[newsletter] a signup was refused: too many from ${limitedTo}`);
     return { status: 'limited', values };
   }
-  const problem = await addToAudience(values, services).catch(errorCode);
-  if (problem === null) return { status: 'sent' };
-  console.error(`[newsletter] a signup failed (${problem})`);
-  return { status: 'error', values };
+  return (await askToConfirm(values, services)) ? { status: 'sent' } : { status: 'error', values };
+}
+
+/** Has Mailchimp email a checked address its link to confirm, unless it's already on the list. False when that failed, which it logs. */
+export async function askToConfirm(values: NewsletterValues, account: MailchimpAccount): Promise<boolean> {
+  const problem = await addToAudience(values, account).catch(errorCode);
+  if (problem !== null) console.error(`[newsletter] a signup failed (${problem})`);
+  return problem === null;
 }
 
 /** null when it worked, or what went wrong. */
