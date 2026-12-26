@@ -33,14 +33,6 @@ class SetupError extends Error {
   }
 }
 
-export async function readJson(response: Response): Promise<Record<string, unknown>> {
-  return asObject(await response.json().catch(() => null));
-}
-
-export function asObject(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value) ? { ...value } : {};
-}
-
 /** A failed answer, for the log: Mailchimp's status and title only, since its explanation can hold an address. */
 export function describe(response: Response, problem: Record<string, unknown>): string {
   return `${response.status}${typeof problem.title === 'string' ? ` ${problem.title}` : ''}`;

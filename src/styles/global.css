@@ -306,6 +306,21 @@ hr {
   }
 }
 
+/* A checkbox and its label, both clickable. */
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--target);
+}
+.choice input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--brand);
+}
+
 /* What went wrong with a sent form, above its fields. */
 .form-problem {
   margin-block: var(--space-lg);

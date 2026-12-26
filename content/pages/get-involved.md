@@ -12,7 +12,7 @@ At a time when ballot races are decided on the thinnest of margins, every single
 
 We need your help to increase voter turnout for Democrats at our local level. All of the work in our district is done by volunteers. From our Executive Committee to our Precinct Committee Members, no one is paid to do this work. We cannot help advance Democratic values without a dedicated and passionate group of volunteers, so we're happy you're interested in supporting these efforts!
 
-[I want to volunteer](/contact)
+[I want to volunteer](/contact?volunteer)
 
 ## Volunteer opportunities
 

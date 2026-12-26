@@ -16,6 +16,11 @@ declare module 'cloudflare:workers' {
     MAILCHIMP_AUDIENCE_ID?: string;
     /** Overrides Mailchimp's address (the smoke test points it at a made-up one). */
     MAILCHIMP_URL?: string;
+    /** Google Sheets, signed in as the site's service account (not in the tests), and the volunteer spreadsheet's ID, from its address. */
+    GOOGLE_SHEETS?: import('./lib/volunteer-sheet.ts').GoogleBinding;
+    VOLUNTEER_SHEET_ID?: string;
+    /** Stands in for GOOGLE_SHEETS in the smoke test: the address of a made-up one. */
+    GOOGLE_URL?: string;
     /** The newsletter form's rate limits: by visitor, and for everyone together. */
     NEWSLETTER_VISITOR_LIMIT?: import('./lib/form.ts').RateLimiter;
     NEWSLETTER_FORM_LIMIT?: import('./lib/form.ts').RateLimiter;

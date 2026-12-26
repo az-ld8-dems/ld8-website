@@ -3,7 +3,8 @@
 // for everyone, so anything that looks like one is left out. Pure apart from fetch; news.ts keeps the answer for a while.
 // The API: https://mailchimp.com/developer/marketing/api/campaigns/list-campaigns/
 import { errorCode, oneLine } from './form.ts';
-import { asObject, describe, type MailchimpAccount, mailchimpApi, readJson } from './mailchimp.ts';
+import { asObject, readJson } from './json.ts';
+import { describe, type MailchimpAccount, mailchimpApi } from './mailchimp.ts';
 
 const TIMEOUT_MS = 5000;
 /** How many of the latest to ask for, before leaving any out. */
