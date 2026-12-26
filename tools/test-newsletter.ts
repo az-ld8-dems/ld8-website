@@ -89,6 +89,16 @@ assert.ok(logged.at(-1)?.includes('400 Member In Compliance State'), "Mailchimp'
 assert.deepEqual(await send({ email: values.email }, { apiKey: 'made-up-wrong-us0' }), failed);
 assert.ok(logged.at(-1)?.includes('401 API Key Invalid'));
 assert.deepEqual(methods(), ['GET', 'PUT', 'GET'], 'nothing is added after a failed lookup');
+// ---- a room signing up together: Mailchimp is full at first, and the site asks again
+let busy = 2;
+globalThis.fetch = async (input, init) =>
+  busy-- > 0 ? Response.json({ title: 'Too Many Requests' }, { status: 429 }) : working(input, init);
+assert.deepEqual(await send({ email: 'crowd@example.com' }), { status: 'sent' });
+assert.equal(mailchimp.contact('crowd@example.com')?.status, 'pending');
+busy = Number.POSITIVE_INFINITY;
+assert.deepEqual(await send({ email: values.email }), failed, 'it gives up in the end');
+assert.ok(logged.at(-1)?.includes('429'));
+
 globalThis.fetch = async () => new Response('<html>', { status: 502 });
 assert.deepEqual(await send({ email: values.email }), failed, 'an answer that is not JSON');
 globalThis.fetch = async () => {
@@ -96,7 +106,7 @@ globalThis.fetch = async () => {
 };
 assert.deepEqual(await send({ email: values.email }), failed);
 
-assert.equal(logged.length, 10);
+assert.equal(logged.length, 11);
 assert.ok(
   logged.every((line) => !/@|sample|made-up|192\.0\.2/i.test(line)),
   `a log line holds an address, a name or the key: ${logged.join(' | ')}`,

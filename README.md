@@ -241,7 +241,8 @@ you typed. If the page says the message wasn't sent, the Worker's logs have a li
 ([`src/lib/newsletter.ts`](src/lib/newsletter.ts)). Mailchimp emails the person a link to confirm, and only then are they on the list,
 so nobody can sign up someone else. Someone already on the list is left alone; someone who unsubscribed has to confirm again. The page
 says "Check your email" in each case, so it can't be used to look up who is on the list. The site stores nothing. It has the contact
-form's hidden field, and limits of its own in `cloudflare.config.ts`: 3 signups a minute from one visitor, 20 from everyone.
+form's hidden field, and limits of its own in `cloudflare.config.ts`: 300 signups a minute from one visitor (a whole room can share the
+venue's Wi-Fi), 600 from everyone. When Mailchimp is briefly full, the site waits a moment and asks again.
 
 **Set it up before merging.** A deploy stops while a secret named in `cloudflare.config.ts` has never been set.
 

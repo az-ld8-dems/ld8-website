@@ -53,9 +53,10 @@ export default defineConfig(({ mode }) => ({
       // this file like the key above, and before deploying: a deploy stops when a declared secret has never been set.
       MAILCHIMP_API_KEY: bindings.secret(),
       MAILCHIMP_AUDIENCE_ID: bindings.secret(),
-      // Its limits, in signups a minute. Each one can send an email to whoever was typed in, so they're low.
-      NEWSLETTER_VISITOR_LIMIT: bindings.rateLimit({ namespace: '8003', simple: { limit: 3, period: 60 } }),
-      NEWSLETTER_FORM_LIMIT: bindings.rateLimit({ namespace: '8004', simple: { limit: 20, period: 60 } }),
+      // Its limits, in signups a minute: only there to stop a runaway script. They're far above the contact form's because a whole room
+      // may sign up at once at an event, and everyone on the venue's Wi-Fi can count as one visitor.
+      NEWSLETTER_VISITOR_LIMIT: bindings.rateLimit({ namespace: '8003', simple: { limit: 300, period: 60 } }),
+      NEWSLETTER_FORM_LIMIT: bindings.rateLimit({ namespace: '8004', simple: { limit: 600, period: 60 } }),
       ...(mode === 'test' ? testOnly : {}),
     },
   },
