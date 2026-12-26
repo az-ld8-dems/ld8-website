@@ -1,0 +1,138 @@
+---
+/**
+ * The newsletter signup: a plain form this page answers itself, so it works without JavaScript. Mailchimp emails the person a link to
+ * confirm (src/lib/newsletter.ts). A sent form redirects to ?sent, so reloading the page doesn't send it again.
+ */
+import { env } from 'cloudflare:workers';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { defaultLocale } from '../i18n/config';
+import { useTranslations } from '../i18n/utils';
+import { MAX_EMAIL, MAX_NAME, TRAP_FIELD } from '../lib/form';
+import { type NewsletterResult, type NewsletterValues, signUp } from '../lib/newsletter';
+import { CONTACT_ADDRESS } from '../lib/site';
+
+const t = useTranslations(defaultLocale);
+let values: NewsletterValues = { email: '', firstName: '' };
+let failed: Exclude<NewsletterResult['status'], 'sent'> | null = null;
+
+if (Astro.request.method === 'POST') {
+  // Another website can't send the form through its visitors' browsers. EmDash turns off Astro's own check for this (checkOrigin).
+  if (Astro.request.headers.get('Sec-Fetch-Site') === 'cross-site') return new Response('Forbidden', { status: 403 });
+  // The answer can hold what the visitor typed.
+  Astro.response.headers.set('Cache-Control', 'no-store');
+  const form = await Astro.request.formData().catch(() => new FormData());
+  const result = await signUp(form, {
+    apiKey: env.MAILCHIMP_API_KEY,
+    audienceId: env.MAILCHIMP_AUDIENCE_ID,
+    url: env.MAILCHIMP_URL,
+    visitorLimit: env.NEWSLETTER_VISITOR_LIMIT,
+    formLimit: env.NEWSLETTER_FORM_LIMIT,
+    ip: Astro.request.headers.get('CF-Connecting-IP'),
+  });
+  if (result.status === 'sent') return Astro.redirect('/newsletter?sent', 303);
+  values = result.values;
+  failed = result.status;
+  Astro.response.status = { invalid: 400, limited: 429, error: 503 }[result.status];
+}
+const sent = Astro.request.method === 'GET' && Astro.url.searchParams.has('sent');
+
+const problemTitle =
+  failed &&
+  { invalid: t('contact.invalidTitle'), limited: t('contact.limitedTitle'), error: t('newsletter.errorTitle') }[failed];
+// The outcome comes first in the title: it's what a screen reader says when the page loads.
+const outcome = sent ? t('newsletter.sentTitle') : problemTitle;
+---
+
+<BaseLayout
+  title={outcome ? `${outcome}: ${t('newsletter.title')}` : t('newsletter.title')}
+  description="Sign up for the Arizona LD8 Democrats' email newsletter."
+  narrow
+>
+  {
+    sent ? (
+      <>
+        <h1>{t('newsletter.sentTitle')}</h1>
+        <p>
+          {t('newsletter.sent')} <a href={`mailto:${CONTACT_ADDRESS}`}>{CONTACT_ADDRESS}</a>.
+        </p>
+        <p>
+          <a href="/newsletter">{t('newsletter.another')}</a>
+        </p>
+      </>
+    ) : (
+      <>
+        <h1>{t('newsletter.title')}</h1>
+        <p>{t('newsletter.intro')}</p>
+
+        {problemTitle && (
+          <section class="form-problem" aria-labelledby="problem-title">
+            <h2 id="problem-title">{problemTitle}</h2>
+            {failed === 'invalid' ? (
+              <p>
+                <a href="#email">{t('contact.invalidEmail')}</a>
+              </p>
+            ) : (
+              <p>
+                {t(failed === 'limited' ? 'newsletter.limited' : 'newsletter.error')}{' '}
+                <a href={`mailto:${CONTACT_ADDRESS}`}>{CONTACT_ADDRESS}</a>.
+              </p>
+            )}
+          </section>
+        )}
+
+        <form class="newsletter-form" method="post" action="/newsletter">
+          <div class="field">
+            <label for="email">
+              {t('contact.email')} <span class="field__req">({t('contact.required')})</span>
+            </label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              required
+              maxlength={MAX_EMAIL}
+              value={values.email}
+              aria-invalid={failed === 'invalid' ? 'true' : undefined}
+              aria-describedby="email-hint"
+            />
+            <p id="email-hint" class="field__hint">{t('newsletter.emailHint')}</p>
+          </div>
+
+          <div class="field">
+            <label for="first-name">
+              {t('newsletter.firstName')} <span class="field__req">({t('newsletter.optional')})</span>
+            </label>
+            <input
+              id="first-name"
+              name="first_name"
+              type="text"
+              autocomplete="given-name"
+              maxlength={MAX_NAME}
+              value={values.firstName}
+            />
+          </div>
+
+          {/* For spam scripts, which fill in every field (src/lib/form.ts): never shown, read out or reached with the keyboard. */}
+          <div hidden>
+            <label for={TRAP_FIELD}>{t('contact.trap')}</label>
+            <input id={TRAP_FIELD} name={TRAP_FIELD} type="text" tabindex="-1" autocomplete="off" />
+          </div>
+
+          <p>
+            <button class="button" type="submit">{t('newsletter.signUp')}</button>
+          </p>
+        </form>
+        <p class="field__hint">{t('newsletter.privacy')}</p>
+      </>
+    )
+  }
+</BaseLayout>
+
+<style>
+  .newsletter-form {
+    display: grid;
+    gap: var(--space-lg);
+    max-width: var(--container-narrow);
+  }
+</style>

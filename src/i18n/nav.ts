@@ -26,6 +26,7 @@ export const mainNav: NavItem[] = [
 
 /** The footer's Resources list, on every page: the pages the header has no room for, which would otherwise be hard to find. */
 export const footerNav: NavItem[] = [
+  { key: 'newsletter.title', path: '/newsletter' },
   { key: 'finder.title', path: '/find-your-precinct' },
   { key: 'finder.becomePc', path: '/become-a-pc' },
   { key: 'officials.title', path: '/officials' },

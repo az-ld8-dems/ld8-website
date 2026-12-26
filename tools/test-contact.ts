@@ -1,16 +1,8 @@
 // Checks the contact form's sending (src/lib/contact.ts) with a made-up email binding: what's sent and to whom, what's refused, that
 // what was typed comes back after a failure, and that nothing logged holds any of it.
 import assert from 'node:assert/strict';
-import {
-  type ContactServices,
-  type EmailBinding,
-  MAX_MESSAGE,
-  MAX_NAME,
-  type RateLimiter,
-  sendContact,
-  TRAP_FIELD,
-  visitorKey,
-} from '../src/lib/contact.ts';
+import { type ContactServices, type EmailBinding, MAX_MESSAGE, sendContact } from '../src/lib/contact.ts';
+import { MAX_NAME, type RateLimiter, TRAP_FIELD, visitorKey } from '../src/lib/form.ts';
 import { CONTACT_ADDRESS, CONTACT_SENDER } from '../src/lib/site.ts';
 
 const logged: string[] = [];

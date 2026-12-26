@@ -15,6 +15,7 @@ import { firefoxQuirks } from './lib/firefox-quirks.ts';
 import { CALENDAR } from './lib/sample-calendar.ts';
 import { SAMPLE } from './lib/sample-content.ts';
 import { GEOCODER } from './lib/sample-geocoder.ts';
+import { MAILCHIMP } from './lib/sample-mailchimp.ts';
 import { startTestServer } from './lib/test-server.ts';
 import { webkitQuirks } from './lib/webkit-quirks.ts';
 
@@ -65,6 +66,8 @@ const pages: { path: string; shows: string; status?: number }[] = [
   { path: `/${SAMPLE.page.slug}`, shows: 'Made-up resources.' },
   { path: '/contact', shows: 'Send message' },
   { path: '/contact?sent', shows: 'Send another message' },
+  { path: '/newsletter', shows: 'Sign up' },
+  { path: '/newsletter?sent', shows: 'Sign up another address' },
   { path: '/find-your-precinct', shows: 'Find my precinct' },
   { path: '/no-such-page', shows: 'Page not found', status: 404 },
 ];
@@ -510,6 +513,14 @@ try {
   await plain.getByLabel(/Message/).fill('A made-up message.');
   await Promise.all([plain.waitForURL('**/contact?sent'), plain.getByRole('button', { name: 'Send message' }).click()]);
   expect(where, await plain.getByRole('heading', { level: 1, name: 'Message sent' }).isVisible(), 'no confirmation after sending');
+  // The newsletter, against a made-up Mailchimp (tools/lib/sample-mailchimp.ts).
+  where = 'newsletter: sent';
+  await plain.goto(`${base}/`);
+  await Promise.all([plain.waitForURL('**/newsletter'), plain.getByRole('link', { name: 'Sign up for the newsletter' }).click()]);
+  await plain.getByLabel(/Email address/).fill('visitor@example.com');
+  await plain.getByLabel(/First name/).fill('Sample');
+  await Promise.all([plain.waitForURL('**/newsletter?sent'), plain.getByRole('button', { name: 'Sign up' }).click()]);
+  expect(where, await plain.getByRole('heading', { level: 1, name: 'Check your email' }).isVisible(), 'no confirmation after signing up');
   // No axe here: it runs as a script, which this page can't. The same markup is checked with scripts on above.
   await plainCtx.close();
 
@@ -537,6 +548,33 @@ try {
   });
   expect(where, crossSite.status === 403, `a form posted from another site answers ${crossSite.status}, not 403`);
   await badCtx.close();
+
+  // The newsletter form's two other answers: an address to fix, and one Mailchimp refuses.
+  for (const [address, code, title] of [
+    ['visitor@example', 400, 'Please check the form'],
+    [MAILCHIMP.refused, 503, 'You’re not signed up yet'],
+  ] as const) {
+    where = `newsletter: ${code}`;
+    const ctx = await context();
+    const page = await ctx.newPage();
+    watch(page, () => where, [code]);
+    await page.goto(`${base}/newsletter`);
+    await page.getByLabel(/Email address/).fill(address);
+    await Promise.all([
+      page.waitForResponse((r) => r.request().method() === 'POST' && r.status() === code),
+      page.getByRole('button', { name: 'Sign up' }).click(),
+    ]);
+    await page.getByRole('heading', { name: title }).waitFor();
+    expect(where, (await page.getByLabel(/Email address/).inputValue()) === address, 'the address is not kept');
+    await check(page, where);
+    await ctx.close();
+  }
+  const crossSignup = await fetch(`${base}/newsletter`, {
+    method: 'POST',
+    headers: { 'Sec-Fetch-Site': 'cross-site' },
+    body: new URLSearchParams({ email: 'visitor@example.com' }),
+  });
+  expect(where, crossSignup.status === 403, `a signup posted from another site answers ${crossSignup.status}, not 403`);
 
   // Too many messages from one visitor. The limiter's minutes follow the clock, so a new one can start once along the way: twice the
   // limit and one more is always too many. The address is made up, so the messages sent above don't count.

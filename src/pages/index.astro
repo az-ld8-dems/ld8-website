@@ -86,6 +86,12 @@ const credited = [home, ...cards.map((c) => c.page)].filter((p) => p?.data.photo
     <p><a href="/news">{t('action.viewAll')} →</a></p>
   </section>
 
+  <section aria-labelledby="newsletter-heading">
+    <h2 id="newsletter-heading">{t('newsletter.title')}</h2>
+    <p>{t('newsletter.intro')}</p>
+    <p><a class="button" href="/newsletter">{t('newsletter.home')}</a></p>
+  </section>
+
   {
     credited.length > 0 && (
       <p class="photo-credits">
