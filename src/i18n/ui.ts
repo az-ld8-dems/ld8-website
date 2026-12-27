@@ -47,6 +47,8 @@ export const ui = {
     'action.backToDocuments': 'Back to Documents',
 
     'contact.intro': 'Send us a message and a committee volunteer will follow up with you.',
+    'contact.closed': 'Our contact form is off for now. To reach us or to volunteer, please email us at',
+    'contact.closedPrecinct': 'To reach your PCs, please include your precinct in the email:',
     'contact.name': 'Your name',
     'contact.email': 'Email address',
     'contact.message': 'Message',

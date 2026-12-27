@@ -214,6 +214,10 @@ names. Once [`pc-seats-reminder.yml`](ci-proposed/pc-seats-reminder.yml) is in `
 
 ## Contact form
 
+**The form is off** (since December 27, 2026, because of spam) until Cloudflare Turnstile is on it: `/contact` gives the committee's
+address instead, `/contact?volunteer` included, and refuses posted messages. To turn it back on, set `CONTACT_FORM_OPEN` to `true` in
+[`src/lib/site.ts`](src/lib/site.ts); the smoke test then checks the form again. The rest of this section describes it when it's on.
+
 [`/contact`](src/pages/contact.astro) emails each message to the committee's inbox through Cloudflare
 ([`src/lib/contact.ts`](src/lib/contact.ts), the `CONTACT_EMAIL` binding in [`cloudflare.config.ts`](cloudflare.config.ts)). "Reply"
 answers the visitor. Two checkboxes offer to volunteer ([below](#volunteer-spreadsheet)) and to get the
@@ -516,6 +520,6 @@ turn on EmDash's i18n for that locale. English URLs don't change.
 ## Not done yet
 
 - Precinct finder: the representatives for each district, and links to the finder from the other pages
-- Cloudflare Turnstile on the contact form, if spam gets past the hidden field and the limits
+- Cloudflare Turnstile on the contact form, then turning the form back on ([Contact form](#contact-form))
 - `public/_headers` with CSP / `X-Frame-Options` / etc.
 - A broken-link check

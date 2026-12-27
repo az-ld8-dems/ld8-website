@@ -15,6 +15,12 @@ export const CONTACT_ADDRESS = 'azld8democrats@gmail.com';
 export const CONTACT_SENDER = 'website@azld8cures.com';
 
 /**
+ * Whether /contact shows its form and accepts messages, volunteers' included. Off since December 27, 2026, because of spam, until
+ * Cloudflare Turnstile is on it (README → Contact form). While it's off, the page gives CONTACT_ADDRESS instead.
+ */
+export const CONTACT_FORM_OPEN: boolean = false;
+
+/**
  * The committee's public Google Calendar, embedded on /events.
  * Google Calendar → Settings → (the calendar) → Integrate calendar → "Embed code":
  * paste the iframe's `src` here. The calendar must be public.
