@@ -215,7 +215,7 @@ names. Once [`pc-seats-reminder.yml`](ci-proposed/pc-seats-reminder.yml) is in `
 ## Contact form
 
 **The form and the [newsletter](#newsletter) signup are off** (since December 27, 2026, because of spam) until Cloudflare Turnstile is on both: `/contact`
-(`/contact?volunteer` included) and `/newsletter` give the committee's address instead and refuse anything posted. To turn them back on, set `FORMS_OPEN` to `true` in
+(`/contact?volunteer` included) and `/newsletter` say so and refuse anything posted, and no page shows the committee's email address. To turn them back on, set `FORMS_OPEN` to `true` in
 [`src/lib/site.ts`](src/lib/site.ts); the smoke test then checks the forms again. The rest of this section describes the form when it's on.
 
 [`/contact`](src/pages/contact.astro) emails each message to the committee's inbox through Cloudflare
@@ -224,7 +224,7 @@ answers the visitor. Two checkboxes offer to volunteer ([below](#volunteer-sprea
 [newsletter](#newsletter); the email says what was ticked. The site doesn't store messages or log what's in them. A hidden field catches simple spam scripts, and
 each visitor (by IP address, which the site doesn't store) can send 30 messages a minute, everyone together 120: past that, the page asks
 to wait a minute and keeps the message. The limits are in `cloudflare.config.ts`. The inbox
-(`CONTACT_ADDRESS`, also shown in the footer) and the sender (`CONTACT_SENDER`) are in [`src/lib/site.ts`](src/lib/site.ts)
+(`CONTACT_ADDRESS`, also shown in the footer while the forms are on) and the sender (`CONTACT_SENDER`) are in [`src/lib/site.ts`](src/lib/site.ts)
 and again in `cloudflare.config.ts`; change both together (`npm test` checks that they match). Local
 runs and the tests only pretend to send.
 

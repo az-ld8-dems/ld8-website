@@ -2,7 +2,7 @@
 /**
  * The contact form: a plain form this page answers itself, so it works without JavaScript. A message is emailed to the committee's
  * inbox, and a volunteer's added to the committee's spreadsheet (src/lib/contact.ts); the site keeps neither. A sent message redirects to ?sent, so reloading the page doesn't send it again.
- * While FORMS_OPEN (src/lib/site.ts) is false, the page shows the committee's address instead, and posted messages are refused unread.
+ * While FORMS_OPEN (src/lib/site.ts) is false, the page says so and points to the events, and posted messages are refused unread.
  */
 import { env } from 'cloudflare:workers';
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -60,7 +60,7 @@ if (Astro.request.method === 'POST' && !FORMS_OPEN) {
     Astro.response.status = result.status === 'limited' ? 429 : 503;
   }
 }
-const sent = Astro.request.method === 'GET' && Astro.url.searchParams.has('sent');
+const sent = FORMS_OPEN && Astro.request.method === 'GET' && Astro.url.searchParams.has('sent');
 
 const fixes = {
   name: t('contact.invalidName'),
@@ -95,14 +95,10 @@ const outcome = sent ? t('contact.sentTitle') : problemTitle;
     ) : !FORMS_OPEN ? (
       <>
         <h1>{t('nav.contact')}</h1>
+        <p>{t('contact.closed')}</p>
         <p>
-          {t('contact.closed')} <a href={`mailto:${CONTACT_ADDRESS}`}>{CONTACT_ADDRESS}</a>.
+          <a href="/events">{t('contact.closedEvents')}</a>
         </p>
-        {precinct && (
-          <p>
-            {t('contact.closedPrecinct')} {precinct.number} ({precinct.name}).
-          </p>
-        )}
       </>
     ) : (
       <>

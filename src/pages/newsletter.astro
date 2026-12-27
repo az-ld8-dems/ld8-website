@@ -2,7 +2,7 @@
 /**
  * The newsletter signup: a plain form this page answers itself, so it works without JavaScript. Mailchimp emails the person a link to
  * confirm (src/lib/newsletter.ts). A sent form redirects to ?sent, so reloading the page doesn't send it again.
- * While FORMS_OPEN (src/lib/site.ts) is false, the page shows the committee's address instead, and posted signups are refused unread.
+ * While FORMS_OPEN (src/lib/site.ts) is false, the page says so and links to the past newsletters, and posted signups are refused unread.
  */
 import { env } from 'cloudflare:workers';
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -39,7 +39,7 @@ if (Astro.request.method === 'POST' && !FORMS_OPEN) {
   failed = result.status;
   Astro.response.status = { invalid: 400, limited: 429, error: 503 }[result.status];
 }
-const sent = Astro.request.method === 'GET' && Astro.url.searchParams.has('sent');
+const sent = FORMS_OPEN && Astro.request.method === 'GET' && Astro.url.searchParams.has('sent');
 
 const problemTitle =
   failed &&
@@ -67,8 +67,9 @@ const outcome = sent ? t('newsletter.sentTitle') : problemTitle;
     ) : !FORMS_OPEN ? (
       <>
         <h1>{t('newsletter.title')}</h1>
+        <p>{t('newsletter.closed')}</p>
         <p>
-          {t('newsletter.closed')} <a href={`mailto:${CONTACT_ADDRESS}`}>{CONTACT_ADDRESS}</a>.
+          <a href="/news">{t('news.newsletters')}</a>
         </p>
       </>
     ) : (

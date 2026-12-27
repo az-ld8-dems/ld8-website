@@ -9,7 +9,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Browser, type BrowserContext, chromium, firefox, type Page, webkit } from 'playwright';
 import type { PcSeatData } from '../src/lib/pc-seats.ts';
 import type { PrecinctData } from '../src/lib/precincts.ts';
-import { FORMS_OPEN } from '../src/lib/site.ts';
+import { CONTACT_ADDRESS, FORMS_OPEN } from '../src/lib/site.ts';
 import { chromiumQuirks } from './lib/chromium-quirks.ts';
 import { crawl } from './lib/crawl.ts';
 import { firefoxQuirks } from './lib/firefox-quirks.ts';
@@ -70,9 +70,9 @@ const pages: { path: string; shows: string; status?: number }[] = [
   { path: `/documents/${SAMPLE.document.slug}`, shows: 'Article I. Name' },
   { path: `/${SAMPLE.page.slug}`, shows: 'Made-up resources.' },
   { path: '/contact', shows: FORMS_OPEN ? 'Send message' : CONTACT_CLOSED },
-  { path: '/contact?sent&newsletter', shows: 'we’ve also sent you an email with a link to confirm' },
+  { path: '/contact?sent&newsletter', shows: FORMS_OPEN ? 'we’ve also sent you an email with a link to confirm' : CONTACT_CLOSED },
   { path: '/newsletter', shows: FORMS_OPEN ? 'Sign up' : NEWSLETTER_CLOSED },
-  { path: '/newsletter?sent', shows: 'Sign up another address' },
+  { path: '/newsletter?sent', shows: FORMS_OPEN ? 'Sign up another address' : NEWSLETTER_CLOSED },
   { path: '/find-your-precinct', shows: 'Find my precinct' },
   { path: '/no-such-page', shows: 'Page not found', status: 404 },
 ];
@@ -155,6 +155,8 @@ try {
       expect(where, scripts === allowed, `${scripts} <script> element(s), expected ${allowed}`);
       const found = await page.getByText(shows, { exact: false }).first().isVisible();
       expect(where, found, `does not show "${shows}"`);
+      const address = (await page.content()).includes(CONTACT_ADDRESS);
+      expect(where, address === FORMS_OPEN, address ? 'shows the email address while the forms are off' : 'the email address is missing');
       await check(page, where);
     }
     await ctx.close();
@@ -514,8 +516,6 @@ try {
     if (FORMS_OPEN) {
       const message = await plain.getByLabel(/Message/).inputValue();
       expect(where, message.includes(`precinct ${pcSome.number} (${pcSome.name})`), `the message starts "${message.trim()}"`);
-    } else {
-      expect(where, await plain.getByText(`${pcSome.number} (${pcSome.name})`).isVisible(), 'the page does not name the precinct');
     }
   }
   // The contact form, sent without scripts through the local runtime's pretend email binding (nothing leaves the machine): the thank-you
@@ -570,7 +570,7 @@ try {
     expect(where, crossSite.status === 403, `a form posted from another site answers ${crossSite.status}, not 403`);
     await badCtx.close();
   } else {
-    // A script that posts without the form gets nothing sent: the page's own address, not a thank-you.
+    // A script that posts without the form gets nothing sent: the page that says the form is off, not a thank-you.
     for (const [path, says] of [
       ['/contact', CONTACT_CLOSED],
       ['/newsletter', NEWSLETTER_CLOSED],
