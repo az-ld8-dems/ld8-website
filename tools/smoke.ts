@@ -9,7 +9,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Browser, type BrowserContext, chromium, firefox, type Page, webkit } from 'playwright';
 import type { PcSeatData } from '../src/lib/pc-seats.ts';
 import type { PrecinctData } from '../src/lib/precincts.ts';
-import { CONTACT_FORM_OPEN } from '../src/lib/site.ts';
+import { FORMS_OPEN } from '../src/lib/site.ts';
 import { chromiumQuirks } from './lib/chromium-quirks.ts';
 import { crawl } from './lib/crawl.ts';
 import { firefoxQuirks } from './lib/firefox-quirks.ts';
@@ -51,8 +51,9 @@ const PC_NONE = 'This precinct has no Democratic PC yet';
 const PC_FULL = 'Every PC seat in this precinct is filled.';
 const CONTACT_PC = 'Contact your precinct’s PCs';
 
-// What /contact says while its form is off (CONTACT_FORM_OPEN), when the checks of the form itself are skipped.
+// What /contact and /newsletter say while the forms are off (FORMS_OPEN), when the checks of the forms themselves are skipped.
 const CONTACT_CLOSED = 'Our contact form is off for now';
+const NEWSLETTER_CLOSED = 'Newsletter signup is off for now';
 
 // Every public page, and the text that proves it rendered its content. `status` is for the pages that answer 404 on purpose.
 const pages: { path: string; shows: string; status?: number }[] = [
@@ -68,9 +69,9 @@ const pages: { path: string; shows: string; status?: number }[] = [
   { path: '/documents', shows: SAMPLE.document.title },
   { path: `/documents/${SAMPLE.document.slug}`, shows: 'Article I. Name' },
   { path: `/${SAMPLE.page.slug}`, shows: 'Made-up resources.' },
-  { path: '/contact', shows: CONTACT_FORM_OPEN ? 'Send message' : CONTACT_CLOSED },
+  { path: '/contact', shows: FORMS_OPEN ? 'Send message' : CONTACT_CLOSED },
   { path: '/contact?sent&newsletter', shows: 'we’ve also sent you an email with a link to confirm' },
-  { path: '/newsletter', shows: 'Sign up' },
+  { path: '/newsletter', shows: FORMS_OPEN ? 'Sign up' : NEWSLETTER_CLOSED },
   { path: '/newsletter?sent', shows: 'Sign up another address' },
   { path: '/find-your-precinct', shows: 'Find my precinct' },
   { path: '/no-such-page', shows: 'Page not found', status: 404 },
@@ -510,7 +511,7 @@ try {
     await plain.goto(`${base}/find-your-precinct?precinct=${pcSome.id}`);
     expect(where, !(await plain.getByRole('heading', { name: PC_NONE }).isVisible()), 'the no-PC call shows for a precinct with PCs');
     await Promise.all([plain.waitForURL('**/contact?precinct=*'), plain.getByRole('link', { name: CONTACT_PC }).click()]);
-    if (CONTACT_FORM_OPEN) {
+    if (FORMS_OPEN) {
       const message = await plain.getByLabel(/Message/).inputValue();
       expect(where, message.includes(`precinct ${pcSome.number} (${pcSome.name})`), `the message starts "${message.trim()}"`);
     } else {
@@ -519,7 +520,7 @@ try {
   }
   // The contact form, sent without scripts through the local runtime's pretend email binding (nothing leaves the machine): the thank-you
   // page after a good message, and the form with the visitor's words kept after a bad one the browser itself would have let through.
-  if (CONTACT_FORM_OPEN) {
+  if (FORMS_OPEN) {
     where = 'contact: sent';
     await plain.goto(`${base}/contact`);
     await plain.getByLabel(/Your name/).fill('Sample Visitor');
@@ -530,18 +531,20 @@ try {
     await Promise.all([plain.waitForURL('**/contact?sent&newsletter'), plain.getByRole('button', { name: 'Send message' }).click()]);
     expect(where, await plain.getByRole('heading', { level: 1, name: 'Message sent' }).isVisible(), 'no confirmation after sending');
   }
-  // The newsletter, against a made-up Mailchimp (tools/lib/sample-mailchimp.ts).
-  where = 'newsletter: sent';
-  await plain.goto(`${base}/`);
-  await Promise.all([plain.waitForURL('**/newsletter'), plain.getByRole('link', { name: 'Sign up for the newsletter' }).click()]);
-  await plain.getByLabel(/Email address/).fill('visitor@example.com');
-  await plain.getByLabel(/First name/).fill('Sample');
-  await Promise.all([plain.waitForURL('**/newsletter?sent'), plain.getByRole('button', { name: 'Sign up' }).click()]);
-  expect(where, await plain.getByRole('heading', { level: 1, name: 'Check your email' }).isVisible(), 'no confirmation after signing up');
+  if (FORMS_OPEN) {
+    // The newsletter, against a made-up Mailchimp (tools/lib/sample-mailchimp.ts).
+    where = 'newsletter: sent';
+    await plain.goto(`${base}/`);
+    await Promise.all([plain.waitForURL('**/newsletter'), plain.getByRole('link', { name: 'Sign up for the newsletter' }).click()]);
+    await plain.getByLabel(/Email address/).fill('visitor@example.com');
+    await plain.getByLabel(/First name/).fill('Sample');
+    await Promise.all([plain.waitForURL('**/newsletter?sent'), plain.getByRole('button', { name: 'Sign up' }).click()]);
+    expect(where, await plain.getByRole('heading', { level: 1, name: 'Check your email' }).isVisible(), 'no confirmation after signing up');
+  }
   // No axe here: it runs as a script, which this page can't. The same markup is checked with scripts on above.
   await plainCtx.close();
 
-  if (CONTACT_FORM_OPEN) {
+  if (FORMS_OPEN) {
     where = 'contact: invalid';
     const badCtx = await context();
     const bad = await badCtx.newPage();
@@ -568,45 +571,52 @@ try {
     await badCtx.close();
   } else {
     // A script that posts without the form gets nothing sent: the page's own address, not a thank-you.
-    where = 'contact: closed';
-    const answer = await fetch(`${base}/contact`, {
+    for (const [path, says] of [
+      ['/contact', CONTACT_CLOSED],
+      ['/newsletter', NEWSLETTER_CLOSED],
+    ] as const) {
+      where = `${path}: closed`;
+      const answer = await fetch(`${base}${path}`, {
+        method: 'POST',
+        body: new URLSearchParams({ name: 'Sample Visitor', email: 'visitor@example.com', message: 'A made-up message.' }),
+        redirect: 'manual',
+      });
+      const html = await answer.text();
+      expect(where, answer.status === 503, `a posted form answers ${answer.status}, not 503`);
+      expect(where, html.includes(says) && !html.includes('<form'), 'the page does not say the form is off, or still has it');
+    }
+  }
+
+  if (FORMS_OPEN) {
+    // The newsletter form's two other answers: an address to fix, and one Mailchimp refuses.
+    for (const [address, code, title] of [
+      ['visitor@example', 400, 'Please check the form'],
+      [MAILCHIMP.refused, 503, 'You’re not signed up yet'],
+    ] as const) {
+      where = `newsletter: ${code}`;
+      const ctx = await context();
+      const page = await ctx.newPage();
+      watch(page, () => where, [code]);
+      await page.goto(`${base}/newsletter`);
+      await page.getByLabel(/Email address/).fill(address);
+      await Promise.all([
+        page.waitForResponse((r) => r.request().method() === 'POST' && r.status() === code),
+        page.getByRole('button', { name: 'Sign up' }).click(),
+      ]);
+      await page.getByRole('heading', { name: title }).waitFor();
+      expect(where, (await page.getByLabel(/Email address/).inputValue()) === address, 'the address is not kept');
+      await check(page, where);
+      await ctx.close();
+    }
+    const crossSignup = await fetch(`${base}/newsletter`, {
       method: 'POST',
-      body: new URLSearchParams({ name: 'Sample Visitor', email: 'visitor@example.com', message: 'A made-up message.' }),
-      redirect: 'manual',
+      headers: { 'Sec-Fetch-Site': 'cross-site' },
+      body: new URLSearchParams({ email: 'visitor@example.com' }),
     });
-    const html = await answer.text();
-    expect(where, answer.status === 503, `a posted message answers ${answer.status}, not 503`);
-    expect(where, html.includes(CONTACT_CLOSED) && !html.includes('<form'), 'the page does not say the form is off, or still has it');
+    expect(where, crossSignup.status === 403, `a signup posted from another site answers ${crossSignup.status}, not 403`);
   }
 
-  // The newsletter form's two other answers: an address to fix, and one Mailchimp refuses.
-  for (const [address, code, title] of [
-    ['visitor@example', 400, 'Please check the form'],
-    [MAILCHIMP.refused, 503, 'You’re not signed up yet'],
-  ] as const) {
-    where = `newsletter: ${code}`;
-    const ctx = await context();
-    const page = await ctx.newPage();
-    watch(page, () => where, [code]);
-    await page.goto(`${base}/newsletter`);
-    await page.getByLabel(/Email address/).fill(address);
-    await Promise.all([
-      page.waitForResponse((r) => r.request().method() === 'POST' && r.status() === code),
-      page.getByRole('button', { name: 'Sign up' }).click(),
-    ]);
-    await page.getByRole('heading', { name: title }).waitFor();
-    expect(where, (await page.getByLabel(/Email address/).inputValue()) === address, 'the address is not kept');
-    await check(page, where);
-    await ctx.close();
-  }
-  const crossSignup = await fetch(`${base}/newsletter`, {
-    method: 'POST',
-    headers: { 'Sec-Fetch-Site': 'cross-site' },
-    body: new URLSearchParams({ email: 'visitor@example.com' }),
-  });
-  expect(where, crossSignup.status === 403, `a signup posted from another site answers ${crossSignup.status}, not 403`);
-
-  if (CONTACT_FORM_OPEN) {
+  if (FORMS_OPEN) {
     // Too many messages from one visitor. The limiter's minutes follow the clock, so a new one can start once along the way: twice the
     // limit is always too many. The address is made up, so the messages sent above don't count.
     where = 'contact: too many';

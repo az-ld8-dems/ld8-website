@@ -77,6 +77,7 @@ export const ui = {
 
     'newsletter.title': 'Newsletter',
     'newsletter.intro': 'Get LD8 news, meetings and volunteer opportunities by email. You can unsubscribe at any time.',
+    'newsletter.closed': 'Newsletter signup is off for now. To get the newsletter, please email us and ask us to add you:',
     'newsletter.firstName': 'First name',
     'newsletter.optional': 'optional',
     'newsletter.emailHint': 'We’ll send you an email with a link to confirm.',

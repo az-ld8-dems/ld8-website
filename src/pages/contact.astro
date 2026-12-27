@@ -2,7 +2,7 @@
 /**
  * The contact form: a plain form this page answers itself, so it works without JavaScript. A message is emailed to the committee's
  * inbox, and a volunteer's added to the committee's spreadsheet (src/lib/contact.ts); the site keeps neither. A sent message redirects to ?sent, so reloading the page doesn't send it again.
- * While CONTACT_FORM_OPEN (src/lib/site.ts) is false, the page shows the committee's address instead, and posted messages are refused unread.
+ * While FORMS_OPEN (src/lib/site.ts) is false, the page shows the committee's address instead, and posted messages are refused unread.
  */
 import { env } from 'cloudflare:workers';
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -11,7 +11,7 @@ import { useTranslations } from '../i18n/utils';
 import { type ContactField, type ContactValues, MAX_MESSAGE, sendContact } from '../lib/contact';
 import { MAX_EMAIL, MAX_NAME, TRAP_FIELD } from '../lib/form';
 import { precinctById } from '../lib/precinct-finder';
-import { CONTACT_ADDRESS, CONTACT_FORM_OPEN } from '../lib/site';
+import { CONTACT_ADDRESS, FORMS_OPEN } from '../lib/site';
 import type { GoogleBinding } from '../lib/volunteer-sheet';
 
 const t = useTranslations(defaultLocale);
@@ -32,7 +32,7 @@ let values: ContactValues = {
 let invalid: ContactField[] = [];
 let notSent: 'limited' | 'error' | null = null;
 
-if (Astro.request.method === 'POST' && !CONTACT_FORM_OPEN) {
+if (Astro.request.method === 'POST' && !FORMS_OPEN) {
   // Scripts can post without loading the form, so hiding it isn't enough. Nothing is read, emailed or added to a list.
   Astro.response.status = 503;
   Astro.response.headers.set('Cache-Control', 'no-store');
@@ -92,7 +92,7 @@ const outcome = sent ? t('contact.sentTitle') : problemTitle;
           <a href="/contact">{t('contact.sendAnother')}</a>
         </p>
       </>
-    ) : !CONTACT_FORM_OPEN ? (
+    ) : !FORMS_OPEN ? (
       <>
         <h1>{t('nav.contact')}</h1>
         <p>

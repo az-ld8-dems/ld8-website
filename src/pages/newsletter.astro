@@ -2,6 +2,7 @@
 /**
  * The newsletter signup: a plain form this page answers itself, so it works without JavaScript. Mailchimp emails the person a link to
  * confirm (src/lib/newsletter.ts). A sent form redirects to ?sent, so reloading the page doesn't send it again.
+ * While FORMS_OPEN (src/lib/site.ts) is false, the page shows the committee's address instead, and posted signups are refused unread.
  */
 import { env } from 'cloudflare:workers';
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -9,13 +10,17 @@ import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
 import { MAX_EMAIL, MAX_NAME, TRAP_FIELD } from '../lib/form';
 import { type NewsletterResult, type NewsletterValues, signUp } from '../lib/newsletter';
-import { CONTACT_ADDRESS } from '../lib/site';
+import { CONTACT_ADDRESS, FORMS_OPEN } from '../lib/site';
 
 const t = useTranslations(defaultLocale);
 let values: NewsletterValues = { email: '', firstName: '' };
 let failed: Exclude<NewsletterResult['status'], 'sent'> | null = null;
 
-if (Astro.request.method === 'POST') {
+if (Astro.request.method === 'POST' && !FORMS_OPEN) {
+  // Scripts can post without loading the form, so hiding it isn't enough. Nothing is read or sent to Mailchimp.
+  Astro.response.status = 503;
+  Astro.response.headers.set('Cache-Control', 'no-store');
+} else if (Astro.request.method === 'POST') {
   // Another website can't send the form through its visitors' browsers. EmDash turns off Astro's own check for this (checkOrigin).
   if (Astro.request.headers.get('Sec-Fetch-Site') === 'cross-site') return new Response('Forbidden', { status: 403 });
   // The answer can hold what the visitor typed.
@@ -57,6 +62,13 @@ const outcome = sent ? t('newsletter.sentTitle') : problemTitle;
         </p>
         <p>
           <a href="/newsletter">{t('newsletter.another')}</a>
+        </p>
+      </>
+    ) : !FORMS_OPEN ? (
+      <>
+        <h1>{t('newsletter.title')}</h1>
+        <p>
+          {t('newsletter.closed')} <a href={`mailto:${CONTACT_ADDRESS}`}>{CONTACT_ADDRESS}</a>.
         </p>
       </>
     ) : (

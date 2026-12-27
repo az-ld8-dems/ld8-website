@@ -5,6 +5,7 @@ import { useTranslations } from '../../i18n/utils';
 import { listPosts } from '../../lib/content';
 import { formatDate, isoDate } from '../../lib/format';
 import { listPastNewsletters } from '../../lib/news';
+import { FORMS_OPEN } from '../../lib/site';
 
 const t = useTranslations(defaultLocale);
 const [posts, newsletters] = await Promise.all([listPosts(), listPastNewsletters()]);
@@ -15,7 +16,7 @@ const [posts, newsletters] = await Promise.all([listPosts(), listPastNewsletters
   description="News and announcements from the Arizona LD8 Democratic Committee."
 >
   <h1>{t('nav.news')}</h1>
-  <p><a href="/newsletter">{t('newsletter.home')}</a></p>
+  {FORMS_OPEN && <p><a href="/newsletter">{t('newsletter.home')}</a></p>}
 
   {
     posts.length === 0 ? (
