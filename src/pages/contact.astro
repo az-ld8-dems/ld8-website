@@ -2,6 +2,7 @@
 /**
  * The contact form: a plain form this page answers itself, so it works without JavaScript. A message is emailed to the committee's
  * inbox, and a volunteer's added to the committee's spreadsheet (src/lib/contact.ts); the site keeps neither. A sent message redirects to ?sent, so reloading the page doesn't send it again.
+ * While FORMS_OPEN (src/lib/site.ts) is false, the page says so and points to the events, and posted messages are refused unread.
  */
 import { env } from 'cloudflare:workers';
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -10,7 +11,7 @@ import { useTranslations } from '../i18n/utils';
 import { type ContactField, type ContactValues, MAX_MESSAGE, sendContact } from '../lib/contact';
 import { MAX_EMAIL, MAX_NAME, TRAP_FIELD } from '../lib/form';
 import { precinctById } from '../lib/precinct-finder';
-import { CONTACT_ADDRESS } from '../lib/site';
+import { CONTACT_ADDRESS, FORMS_OPEN } from '../lib/site';
 import type { GoogleBinding } from '../lib/volunteer-sheet';
 
 const t = useTranslations(defaultLocale);
@@ -31,7 +32,11 @@ let values: ContactValues = {
 let invalid: ContactField[] = [];
 let notSent: 'limited' | 'error' | null = null;
 
-if (Astro.request.method === 'POST') {
+if (Astro.request.method === 'POST' && !FORMS_OPEN) {
+  // Scripts can post without loading the form, so hiding it isn't enough. Nothing is read, emailed or added to a list.
+  Astro.response.status = 503;
+  Astro.response.headers.set('Cache-Control', 'no-store');
+} else if (Astro.request.method === 'POST') {
   // Another website can't send the form through its visitors' browsers. EmDash turns off Astro's own check for this (checkOrigin).
   if (Astro.request.headers.get('Sec-Fetch-Site') === 'cross-site') return new Response('Forbidden', { status: 403 });
   // The answer can hold what the visitor typed.
@@ -55,7 +60,7 @@ if (Astro.request.method === 'POST') {
     Astro.response.status = result.status === 'limited' ? 429 : 503;
   }
 }
-const sent = Astro.request.method === 'GET' && Astro.url.searchParams.has('sent');
+const sent = FORMS_OPEN && Astro.request.method === 'GET' && Astro.url.searchParams.has('sent');
 
 const fixes = {
   name: t('contact.invalidName'),
@@ -85,6 +90,14 @@ const outcome = sent ? t('contact.sentTitle') : problemTitle;
         {Astro.url.searchParams.has('newsletter') && <p>{t('contact.sentNewsletter')}</p>}
         <p>
           <a href="/contact">{t('contact.sendAnother')}</a>
+        </p>
+      </>
+    ) : !FORMS_OPEN ? (
+      <>
+        <h1>{t('nav.contact')}</h1>
+        <p>{t('contact.closed')}</p>
+        <p>
+          <a href="/events">{t('contact.closedEvents')}</a>
         </p>
       </>
     ) : (

@@ -1,7 +1,7 @@
 ---
 import { footerNav } from '../i18n/nav';
 import { getLocaleFromUrl, localizedPath, useTranslations } from '../i18n/utils';
-import { CONTACT_ADDRESS } from '../lib/site';
+import { CONTACT_ADDRESS, FORMS_OPEN } from '../lib/site';
 
 const locale = getLocaleFromUrl(Astro.url);
 const t = useTranslations(locale);
@@ -28,12 +28,16 @@ const year = new Date().getFullYear();
       </ul>
     </nav>
 
-    <div>
-      <h2 class="site-footer__heading">{t('footer.contactHeading')}</h2>
-      <p>
-        <a href={`mailto:${CONTACT_ADDRESS}`}>{CONTACT_ADDRESS}</a>
-      </p>
-    </div>
+    {
+      FORMS_OPEN && (
+        <div>
+          <h2 class="site-footer__heading">{t('footer.contactHeading')}</h2>
+          <p>
+            <a href={`mailto:${CONTACT_ADDRESS}`}>{CONTACT_ADDRESS}</a>
+          </p>
+        </div>
+      )
+    }
   </div>
 
   {/* The design system's legal band: the disclaimer on the deep ground. */}

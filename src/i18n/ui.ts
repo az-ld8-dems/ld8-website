@@ -47,6 +47,8 @@ export const ui = {
     'action.backToDocuments': 'Back to Documents',
 
     'contact.intro': 'Send us a message and a committee volunteer will follow up with you.',
+    'contact.closed': 'Our contact form is off for now. Please check back soon.',
+    'contact.closedEvents': 'Meet us at an upcoming event',
     'contact.name': 'Your name',
     'contact.email': 'Email address',
     'contact.message': 'Message',
@@ -75,6 +77,7 @@ export const ui = {
 
     'newsletter.title': 'Newsletter',
     'newsletter.intro': 'Get LD8 news, meetings and volunteer opportunities by email. You can unsubscribe at any time.',
+    'newsletter.closed': 'Newsletter signup is off for now. Please check back soon.',
     'newsletter.firstName': 'First name',
     'newsletter.optional': 'optional',
     'newsletter.emailHint': 'We’ll send you an email with a link to confirm.',

@@ -214,13 +214,17 @@ names. Once [`pc-seats-reminder.yml`](ci-proposed/pc-seats-reminder.yml) is in `
 
 ## Contact form
 
+**The form and the [newsletter](#newsletter) signup are off** (since December 27, 2026, because of spam) until Cloudflare Turnstile is on both: `/contact`
+(`/contact?volunteer` included) and `/newsletter` say so and refuse anything posted, and no page shows the committee's email address. To turn them back on, set `FORMS_OPEN` to `true` in
+[`src/lib/site.ts`](src/lib/site.ts); the smoke test then checks the forms again. The rest of this section describes the form when it's on.
+
 [`/contact`](src/pages/contact.astro) emails each message to the committee's inbox through Cloudflare
 ([`src/lib/contact.ts`](src/lib/contact.ts), the `CONTACT_EMAIL` binding in [`cloudflare.config.ts`](cloudflare.config.ts)). "Reply"
 answers the visitor. Two checkboxes offer to volunteer ([below](#volunteer-spreadsheet)) and to get the
 [newsletter](#newsletter); the email says what was ticked. The site doesn't store messages or log what's in them. A hidden field catches simple spam scripts, and
 each visitor (by IP address, which the site doesn't store) can send 30 messages a minute, everyone together 120: past that, the page asks
 to wait a minute and keeps the message. The limits are in `cloudflare.config.ts`. The inbox
-(`CONTACT_ADDRESS`, also shown in the footer) and the sender (`CONTACT_SENDER`) are in [`src/lib/site.ts`](src/lib/site.ts)
+(`CONTACT_ADDRESS`, also shown in the footer while the forms are on) and the sender (`CONTACT_SENDER`) are in [`src/lib/site.ts`](src/lib/site.ts)
 and again in `cloudflare.config.ts`; change both together (`npm test` checks that they match). Local
 runs and the tests only pretend to send.
 
@@ -293,6 +297,8 @@ isn't shared with the service account, or the Sheets API isn't enabled; a code s
 ([what each means](https://developers.cloudflare.com/workers/configuration/federated-credentials/google-cloud/)).
 
 ## Newsletter
+
+**The signup is off for now**, with the contact form ([Contact form](#contact-form)). Past newsletters still show on News.
 
 [`/newsletter`](src/pages/newsletter.astro) asks Mailchimp to add an address to the committee's audience
 ([`src/lib/newsletter.ts`](src/lib/newsletter.ts)). Mailchimp emails the person a link to confirm, and only then are they on the list,
@@ -516,6 +522,6 @@ turn on EmDash's i18n for that locale. English URLs don't change.
 ## Not done yet
 
 - Precinct finder: the representatives for each district, and links to the finder from the other pages
-- Cloudflare Turnstile on the contact form, if spam gets past the hidden field and the limits
+- Cloudflare Turnstile on the contact form and the newsletter signup, then turning both back on ([Contact form](#contact-form))
 - `public/_headers` with CSP / `X-Frame-Options` / etc.
 - A broken-link check
