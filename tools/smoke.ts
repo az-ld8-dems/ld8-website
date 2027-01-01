@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { type Browser, type BrowserContext, chromium, firefox, type Page, webkit } from 'playwright';
+import { linkText } from '../src/lib/calendar-feed.ts';
 import type { PcSeatData } from '../src/lib/pc-seats.ts';
 import type { PrecinctData } from '../src/lib/precincts.ts';
 import { CONTACT_ADDRESS, FORMS_OPEN } from '../src/lib/site.ts';
@@ -303,8 +304,12 @@ try {
     .first()
     .getAttribute('href');
   expect(where, map?.startsWith('https://www.google.com/maps/search/') === true, `the location links to ${map}`);
-  expect(where, (await page.getByRole('link', { name: CALENDAR.zoomUrl }).count()) > 0, 'the Zoom address is not a link');
-  expect(where, (await page.getByRole('link', { name: CALENDAR.onlineUrl }).count()) === 1, 'the online location is not a link');
+  // Web addresses show without https:// and still link to the full address.
+  for (const url of [CALENDAR.zoomUrl, CALENDAR.onlineUrl]) {
+    const links = await page.getByRole('link', { name: linkText(url), exact: true }).all();
+    const hrefs = await Promise.all(links.map((link) => link.getAttribute('href')));
+    expect(where, hrefs.length > 0 && hrefs.every((href) => href === url), `the links to ${url} go to: ${hrefs.join(', ') || 'no link'}`);
+  }
 
   // An event entered in EmDash still has its own page.
   await page.goto(`${base}/events/${SAMPLE.event.slug}`);

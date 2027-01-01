@@ -8,4 +8,11 @@ export const webkitQuirks: { label: string; re: RegExp }[] = [
     label: 'map glyph requests cancelled by leaving the page',
     re: /^Unable to load glyph range \d+, \d+-\d+\. Rendering codepoint U\+[0-9A-F]+ locally instead\. Error: AJAXError: Load failed \(0\): \/lib\/fonts\//,
   },
+  {
+    // The same for the map's workers: leaving the page while they start (the smoke test submits the address form right away) cancels
+    // their script, and MapLibre reports each one. A worker that is really broken still fails the run: a missing file answers 404, and
+    // with no worker the map has no precincts, so the smoke test's click on it finds none.
+    label: 'map workers cancelled by leaving the page',
+    re: /^Error: Worker failed to load\. Check that the worker URL is correct\./,
+  },
 ];

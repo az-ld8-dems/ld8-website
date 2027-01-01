@@ -141,6 +141,11 @@ export function linkify(text: string): TextPart[] {
   return parts;
 }
 
+/** A web address as link text: without the scheme, which says nothing to a reader (and Lighthouse's link-text audit rejects full addresses). */
+export function linkText(url: string): string {
+  return url.replace(/^https?:\/\//i, '');
+}
+
 /** The feed address for a Google Calendar embed URL (its `src` is the calendar ID). */
 export function feedUrlFromEmbed(embedUrl: string): string | null {
   if (!embedUrl) return null;

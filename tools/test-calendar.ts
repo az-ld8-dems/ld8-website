@@ -1,7 +1,7 @@
 // Checks src/lib/calendar-feed.ts against the made-up feed (lib/sample-calendar.ts): recurring events expand into the right dates,
 // skipped, moved and cancelled weeks are applied, past and cancelled events stay hidden, and every time is the right instant.
 import assert from 'node:assert/strict';
-import { feedUrlFromEmbed, linkify, readCalendarFeed, toPlainText } from '../src/lib/calendar-feed.ts';
+import { feedUrlFromEmbed, linkify, linkText, readCalendarFeed, toPlainText } from '../src/lib/calendar-feed.ts';
 import { CALENDAR, sampleCalendar } from './lib/sample-calendar.ts';
 
 // Tuesday, January 5, 2027 at noon in Arizona.
@@ -71,6 +71,10 @@ assert.deepEqual(linkify('Zoom: https://zoom.example.org/j/1. See you!'), [
   { text: '. See you!' },
 ]);
 assert.deepEqual(linkify('javascript:alert(1)'), [{ text: 'javascript:alert(1)' }]);
+
+// A link shows its address without the scheme.
+assert.equal(linkText('https://zoom.example.org/j/1?pwd=a'), 'zoom.example.org/j/1?pwd=a');
+assert.equal(linkText('http://example.org/?next=https://example.com'), 'example.org/?next=https://example.com');
 
 // The feed address from an embed address, whether the calendar ID is plain or base64.
 const feed = 'https://calendar.google.com/calendar/ical/team%40group.calendar.google.com/public/basic.ics';
