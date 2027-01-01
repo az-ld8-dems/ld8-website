@@ -19,7 +19,7 @@ WordPress/Elementor site. The board demo runs at <https://azld8cures.com>.
 
 ## Prerequisites
 
-- Node 24.20+ (`.nvmrc` pins it)
+- Node 26.12+ (`.nvmrc` pins it)
 - For deploys: the Cloudflare account that holds the site's domain
 
 > **TypeScript stays on 5.x.** TS 7 (the native compiler) is GA but doesn't yet
