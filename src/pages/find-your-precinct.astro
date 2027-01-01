@@ -116,7 +116,7 @@ const AZ_DEMS = 'https://azdem.org/';
             <p>{t('finder.choose')}</p>
             {/* Each choice is a button that sends that address, so picking one is a new search: no JavaScript needed. */}
             <form class="finder-choices" method="post" action="/find-your-precinct" aria-labelledby="result-title">
-              <ul>
+              <ul role="list">
                 {finding.choices.map((choice) => (
                   <li>
                     <button class="button button--ghost" type="submit" name="address" value={choice}>
