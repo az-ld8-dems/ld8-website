@@ -15,6 +15,7 @@ export const CALENDAR = {
   past: 'Sample past event',
   location: 'North Tempe Multi-Generational Center, 1555 N Bridalwreath St, Tempe, AZ 85288',
   zoomUrl: 'https://zoom.example.org/j/123456',
+  signup: { text: 'Register for the sample meeting', url: 'https://signup.example.org/?meeting=1&from=calendar' },
 } as const;
 
 /** The Arizona calendar date `days` after `now`, as YYYYMMDD. */
@@ -56,7 +57,7 @@ export function sampleCalendar(now: Date): string {
     'UID:weekly@example.org',
     `SUMMARY:${CALENDAR.weekly}`,
     `LOCATION:${CALENDAR.location.replaceAll(',', '\\,')}`,
-    `DESCRIPTION:Updates from the board &amp; PCs.<br>Join by Zoom: ${CALENDAR.zoomUrl}`,
+    `DESCRIPTION:Updates from the board &amp; PCs.<br>Join by Zoom: ${CALENDAR.zoomUrl}<br><b><a href="${CALENDAR.signup.url.replace('&', '&amp\\;')}">${CALENDAR.signup.text}</a></b>`,
     'END:VEVENT',
     'BEGIN:VEVENT',
     `RECURRENCE-ID;TZID=America/Phoenix:${at(21, '190000')}`,

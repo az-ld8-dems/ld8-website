@@ -1,7 +1,7 @@
 // Checks src/lib/calendar-feed.ts against the made-up feed (lib/sample-calendar.ts): recurring events expand into the right dates,
 // skipped, moved and cancelled weeks are applied, past and cancelled events stay hidden, and every time is the right instant.
 import assert from 'node:assert/strict';
-import { feedUrlFromEmbed, linkify, linkText, readCalendarFeed, toPlainText } from '../src/lib/calendar-feed.ts';
+import { feedUrlFromEmbed, linkify, linkText, readCalendarFeed, readDescription, toPlainText } from '../src/lib/calendar-feed.ts';
 import { CALENDAR, sampleCalendar } from './lib/sample-calendar.ts';
 
 // Tuesday, January 5, 2027 at noon in Arizona.
@@ -34,7 +34,12 @@ assert.ok(tonight);
 assert.equal(tonight.end, '2027-01-06T03:30:00.000Z');
 assert.equal(tonight.allDay, false);
 assert.equal(tonight.location, CALENDAR.location); // the feed's escaped commas come back as commas
-assert.equal(tonight.description, `Updates from the board & PCs.\nJoin by Zoom: ${CALENDAR.zoomUrl}`);
+assert.deepEqual(tonight.description, [
+  { text: 'Updates from the board & PCs.\nJoin by Zoom: ' },
+  { text: linkText(CALENDAR.zoomUrl), url: CALENDAR.zoomUrl },
+  { text: '\n' },
+  CALENDAR.signup,
+]);
 
 const fair = events.find((e) => e.title === CALENDAR.fair);
 assert.ok(fair);
@@ -67,10 +72,28 @@ assert.equal(toPlainText('<p>Bring a friend &amp; a chair</p><p>Doors at 6&#58;0
 assert.equal(toPlainText('<script>alert(1)</script>Hi'), 'alert(1)Hi'); // tags dropped; the text renders escaped
 assert.deepEqual(linkify('Zoom: https://zoom.example.org/j/1. See you!'), [
   { text: 'Zoom: ' },
-  { url: 'https://zoom.example.org/j/1' },
+  { text: 'zoom.example.org/j/1', url: 'https://zoom.example.org/j/1' },
   { text: '. See you!' },
 ]);
 assert.deepEqual(linkify('javascript:alert(1)'), [{ text: 'javascript:alert(1)' }]);
+
+// Links made in Google Calendar keep their words; their addresses are unescaped, and only web and email addresses are linked.
+assert.deepEqual(readDescription('<p>See<a class="x" href="https://example.org/?a=1&amp;b=2"> <b>the form</b></a></p><p>Bye</p>'), [
+  { text: 'See ' },
+  { text: 'the form', url: 'https://example.org/?a=1&b=2' },
+  { text: '\nBye' },
+]);
+assert.deepEqual(readDescription("<a href='mailto:a@example.org'>Email us</a>"), [{ text: 'Email us', url: 'mailto:a@example.org' }]);
+assert.deepEqual(readDescription('<a href="https://example.org/a">https://example.org/a</a>'), [
+  { text: 'example.org/a', url: 'https://example.org/a' },
+]);
+assert.deepEqual(readDescription('<a href="https://www.google.com/url?q=https://example.org/b%3Fc%3D1&amp;sa=D">RSVP</a>'), [
+  { text: 'RSVP', url: 'https://example.org/b?c=1' },
+]);
+for (const href of ['javascript:alert(1)', ' java&#115;cript:alert(1)', 'data:text/html,hi', '/admin', ''])
+  assert.deepEqual(readDescription(`<a href="${href}">Hi</a>`), [{ text: 'Hi' }], href);
+assert.deepEqual(readDescription('<a href="https://example.org/"><img src="x"></a>'), []);
+assert.deepEqual(readDescription(''), []);
 
 // A link shows its address without the scheme.
 assert.equal(linkText('https://zoom.example.org/j/1?pwd=a'), 'zoom.example.org/j/1?pwd=a');
