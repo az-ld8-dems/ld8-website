@@ -17,8 +17,8 @@ export interface CalendarEvent {
   end: string | null;
   allDay: boolean;
   location: string;
-  /** Plain text; Google may send HTML, which is reduced to text. */
-  description: string;
+  /** Text and links; the rest of the HTML Google may send is dropped. */
+  description: TextPart[];
 }
 
 export interface ReadOptions {
@@ -85,7 +85,7 @@ function add(events: CalendarEvent[], event: ICAL.Event, startTime: ICAL.Time, e
     end: end ? end.toISOString() : null,
     allDay: startTime.isDate,
     location: event.location?.trim() ?? '',
-    description: toPlainText(event.description ?? ''),
+    description: readDescription(event.description ?? ''),
   });
 }
 
@@ -112,20 +112,59 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 
 /** Google Calendar descriptions may be HTML; keep their text and line breaks. */
 export function toPlainText(value: string): string {
-  return value
-    .replace(/<br\s*\/?>|<\/(p|div|li)>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (match, code: string) => {
-      if (code.startsWith('#x') || code.startsWith('#X')) return String.fromCodePoint(Number.parseInt(code.slice(2), 16));
-      if (code.startsWith('#')) return String.fromCodePoint(Number.parseInt(code.slice(1), 10));
-      return ENTITIES[code.toLowerCase()] ?? match;
-    })
+  return stripTags(value)
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 
-export type TextPart = { text: string } | { url: string };
+function stripTags(value: string): string {
+  return decodeEntities(value.replace(/<br\s*\/?>|<\/(p|div|li)>/gi, '\n').replace(/<[^>]*>/g, ''));
+}
+
+function decodeEntities(value: string): string {
+  return value.replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (match, code: string) => {
+    if (code.startsWith('#x') || code.startsWith('#X')) return String.fromCodePoint(Number.parseInt(code.slice(2), 16));
+    if (code.startsWith('#')) return String.fromCodePoint(Number.parseInt(code.slice(1), 10));
+    return ENTITIES[code.toLowerCase()] ?? match;
+  });
+}
+
+/** Text, or a link and the words it shows. */
+export type TextPart = { text: string; url?: string };
+
+const ANCHOR = /<a\s(?:[^>]*?\s)?href\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>([\s\S]*?)<\/a\s*>/gi;
+
+/**
+ * A description's text and its links: the ones made in Google Calendar, and any web address in the text. Nothing else of its HTML is
+ * kept. Each link waits as a marker (a private-use character around its number) while the text around it is cleaned up.
+ */
+export function readDescription(html: string): TextPart[] {
+  const links: { text: string; url: string }[] = [];
+  const marked = html
+    .replace(/[\uE000\uE001]/g, '')
+    .replace(ANCHOR, (_, double: string | undefined, single: string | undefined, inner: string) => {
+      const label = stripTags(inner);
+      const words = label.trim();
+      const url = safeUrl(decodeEntities(double ?? single ?? ''));
+      if (!url || !words) return inner;
+      links.push({ text: /^https?:\/\/\S+$/i.test(words) ? linkText(words) : words, url });
+      // Spaces and line breaks at the ends of the link's words stay, outside the link.
+      const start = label.length - label.trimStart().length;
+      return `${label.slice(0, start)}\uE000${links.length - 1}\uE001${label.slice(start + words.length)}`;
+    });
+  return toPlainText(marked)
+    .split(/\uE000(\d+)\uE001/)
+    .flatMap((piece, i) => (i % 2 ? (links[Number(piece)] ?? []) : linkify(piece)));
+}
+
+/** The address, if it is one a page may link to: web or email, never `javascript:`. Google's redirect gives the address it leads to. */
+function safeUrl(href: string): string | null {
+  const url = URL.parse(href.trim());
+  if (!url || !['http:', 'https:', 'mailto:'].includes(url.protocol)) return null;
+  const target = url.hostname === 'www.google.com' && url.pathname === '/url' ? url.searchParams.get('q') : null;
+  return target && /^https?:\/\//i.test(target) ? target : href.trim();
+}
 
 /** Splits text so web addresses can render as links (and nothing else as HTML). */
 export function linkify(text: string): TextPart[] {
@@ -134,7 +173,7 @@ export function linkify(text: string): TextPart[] {
   for (const match of text.matchAll(/https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]]/g)) {
     const index = match.index ?? 0;
     if (index > last) parts.push({ text: text.slice(last, index) });
-    parts.push({ url: match[0] });
+    parts.push({ text: linkText(match[0]), url: match[0] });
     last = index + match[0].length;
   }
   if (last < text.length) parts.push({ text: text.slice(last) });

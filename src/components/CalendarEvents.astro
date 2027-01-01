@@ -6,7 +6,7 @@
 import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
 import type { UpcomingEvents } from '../lib/calendar';
-import { linkify, linkText } from '../lib/calendar-feed';
+import { linkText } from '../lib/calendar-feed';
 import { formatEventTime } from '../lib/format';
 import { GOOGLE_CALENDAR_SRC } from '../lib/site';
 
@@ -59,9 +59,9 @@ const mapUrl = (place: string) => `https://www.google.com/maps/search/?api=1&que
               </>
             )}
           </p>
-          {!compact && e.description && (
+          {!compact && e.description.length > 0 && (
             <p class="events__description">
-              {linkify(e.description).map((part) => ('url' in part ? <a href={part.url}>{linkText(part.url)}</a> : part.text))}
+              {e.description.map((part) => (part.url ? <a href={part.url}>{part.text}</a> : part.text))}
             </p>
           )}
         </li>

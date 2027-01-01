@@ -311,6 +311,10 @@ try {
     expect(where, hrefs.length > 0 && hrefs.every((href) => href === url), `the links to ${url} go to: ${hrefs.join(', ') || 'no link'}`);
   }
 
+  // A link made in Google Calendar keeps its words.
+  const signup = await page.getByRole('link', { name: CALENDAR.signup.text, exact: true }).first().getAttribute('href');
+  expect(where, signup === CALENDAR.signup.url, `the link in a description goes to ${signup}`);
+
   // An event entered in EmDash still has its own page.
   await page.goto(`${base}/events/${SAMPLE.event.slug}`);
   const address = await page.getByRole('link', { name: /100 Example St/ }).getAttribute('href');
