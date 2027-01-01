@@ -1,7 +1,7 @@
 // Smoke test: drives the built site in a real browser against a local Worker with made-up content (tools/lib/test-server.ts).
 // Checks that every page renders what the CMS and the calendar feed hold (and hides what they shouldn't: drafts, past and cancelled
 // events), that the navigation and the detail links work, that every page can be reached by clicking, and, on every page in light and dark and at phone and desktop width: no console errors, no failed requests,
-// nothing overflows sideways, exactly one h1, no <script> at all, and axe finds no violations.
+// nothing overflows sideways, exactly one h1, no <script> but the ones named below, and axe finds no violations.
 // Usage: [SMOKE_BROWSER=chromium|firefox|webkit] node tools/smoke.ts     (after `npm run build`)
 // Dev-only: needs `npx playwright install <browser>` once.
 import { readFileSync } from 'node:fs';
@@ -54,6 +54,9 @@ const CONTACT_PC = 'Contact your precinct’s PCs';
 // What /contact and /newsletter say while the forms are off (FORMS_OPEN), when the checks of the forms themselves are skipped.
 const CONTACT_CLOSED = 'Our contact form is off for now';
 const NEWSLETTER_CLOSED = 'Newsletter signup is off for now';
+
+// The module that the script of EmDash's image component imports; the built file's name starts with it.
+const PLACEHOLDER_MODULE = '/image-placeholder.';
 
 // Every public page, and the text that proves it rendered its content. `status` is for the pages that answer 404 on purpose.
 const pages: { path: string; shows: string; status?: number }[] = [
@@ -119,6 +122,14 @@ function watch(page: Page, where: () => string, allowed: number[] = []): void {
   });
 }
 
+// The code of every script on the page, whether it is in the page or in a file of its own.
+async function scriptTexts(page: Page): Promise<string[]> {
+  const scripts = await page
+    .locator('script')
+    .evaluateAll((all) => all.map((s) => ({ src: s.getAttribute('src'), text: s.textContent ?? '' })));
+  return Promise.all(scripts.map(async ({ src, text }) => (src ? (await fetch(new URL(src, page.url()))).text() : text)));
+}
+
 async function check(page: Page, where: string): Promise<void> {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   if (overflow > 0) problem(where, `the page overflows sideways by ${overflow}px`);
@@ -148,11 +159,16 @@ try {
       where = `${path} (${label})`;
       const res = await page.goto(`${base}${path}`);
       expect(where, res?.status() === status, `status ${res?.status()}, expected ${status}`);
-      // Public pages are plain HTML: no script at all. React and the other bundles in the build are for the EmDash admin only. The one
-      // exception is the precinct finder's map, one module. Counted before axe, which adds its own.
-      const scripts = await page.locator('script').count();
+      // Public pages are plain HTML. React and the other bundles in the build are for the EmDash admin only. There are two exceptions:
+      // the precinct finder's map, one module, and on a page with a photo, the small script of EmDash's image component, which clears
+      // the blurred stand-in once the photo is in (photos show without it). Counted before axe, which adds its own.
+      const scripts = await scriptTexts(page);
+      const placeholder = scripts.filter((text) => text.includes(PLACEHOLDER_MODULE)).length;
+      const photos = await page.locator('main img').count();
+      expect(where, placeholder <= (photos ? 1 : 0), `${placeholder} image placeholder script(s) for ${photos} photo(s)`);
+      const others = scripts.length - placeholder;
       const allowed = path === '/find-your-precinct' ? 1 : 0;
-      expect(where, scripts === allowed, `${scripts} <script> element(s), expected ${allowed}`);
+      expect(where, others === allowed, `${others} other <script> element(s), expected ${allowed}`);
       const found = await page.getByText(shows, { exact: false }).first().isVisible();
       expect(where, found, `does not show "${shows}"`);
       const address = (await page.content()).includes(CONTACT_ADDRESS);
