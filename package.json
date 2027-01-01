@@ -28,7 +28,7 @@
   },
   "dependencies": {
     "@astrojs/cloudflare": "^15.0.0",
-    "@astrojs/react": "^7.1.10",
+    "@astrojs/react": "^7.1.11",
     "@emdash-cms/cloudflare": "^1.8.0",
     "astro": "^7.5.3",
     "emdash": "^1.8.0",
