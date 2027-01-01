@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { errorCode, isEmail, limitedBy, MAX_NAME, oneLine, type RateLimits, TRAP_FIELD, text } from './form.ts';
 import { readJson } from './json.ts';
 import { describe, type MailchimpAccount, mailchimpApi } from './mailchimp.ts';
+import { type TurnstileAccount, turnstileProblem } from './turnstile.ts';
 
 const TIMEOUT_MS = 10_000;
 /** How often to ask again when Mailchimp is full, and about how long to wait, longer each time. */
@@ -13,15 +14,16 @@ const RETRIES = 4;
 const RETRY_MS = 400;
 
 /** What signing up needs from the Worker (cloudflare.config.ts) and the request. */
-export type NewsletterServices = RateLimits & MailchimpAccount;
+export type NewsletterServices = RateLimits & MailchimpAccount & { turnstile: TurnstileAccount };
 
 export type NewsletterValues = Record<'email' | 'firstName', string>;
 
 export type NewsletterResult =
   /** Asked to confirm, or already on the list. */
   | { status: 'sent' }
-  /** 'invalid': the address needs fixing. 'limited': too many signups in the last minute, from this visitor or from everyone. */
-  | { status: 'invalid' | 'limited' | 'error'; values: NewsletterValues };
+  /** 'invalid': the address needs fixing. 'limited': too many signups in the last minute, from this visitor or from everyone.
+   * 'unverified': Turnstile's check didn't pass. */
+  | { status: 'invalid' | 'unverified' | 'limited' | 'error'; values: NewsletterValues };
 
 /** Checks a submitted form and asks Mailchimp to add the address. Anything but 'sent' returns what was typed, so the form can keep it. */
 export async function signUp(form: FormData, services: NewsletterServices): Promise<NewsletterResult> {
@@ -36,6 +38,9 @@ export async function signUp(form: FormData, services: NewsletterServices): Prom
   }
   if (!isEmail(values.email)) return { status: 'invalid', values };
 
+  // Before the limits, so a flood of scripts doesn't use up everyone's.
+  const unchecked = await turnstileProblem(form, services.turnstile, 'newsletter');
+  if (unchecked) return { status: unchecked, values };
   const limitedTo = await limitedBy(services, 'newsletter');
   if (limitedTo) {
     console.warn(`[newsletter] a signup was refused: too many from ${limitedTo}`);

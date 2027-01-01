@@ -1,0 +1,34 @@
+---
+/**
+ * Cloudflare Turnstile's widget, for inside a form: it checks that a person is there, usually without asking them anything, and adds a
+ * token that the server has Cloudflare confirm (src/lib/turnstile.ts). It needs JavaScript, so without it the form can't be sent, and
+ * this says so.
+ */
+import { env } from 'cloudflare:workers';
+import { defaultLocale } from '../i18n/config';
+import { useTranslations } from '../i18n/utils';
+import { TURNSTILE_SCRIPT } from '../lib/turnstile';
+
+const t = useTranslations(defaultLocale);
+---
+
+<div class="turnstile">
+  <div class="cf-turnstile" data-sitekey={env.TURNSTILE_SITE_KEY} data-size="flexible" data-language={defaultLocale}></div>
+  <noscript>
+    <p>{t('turnstile.noScript')}</p>
+  </noscript>
+</div>
+<script is:inline src={TURNSTILE_SCRIPT} async defer></script>
+
+<style>
+  /* The widget's height, kept free so the button doesn't move when it loads. */
+  .turnstile {
+    min-height: 65px;
+  }
+  /* The widget is never narrower than 300px: on the smallest phones it reaches into the page's margins. */
+  @media (max-width: 340px) {
+    .cf-turnstile {
+      margin-inline: calc(var(--gutter) * -0.5);
+    }
+  }
+</style>

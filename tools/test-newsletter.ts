@@ -3,7 +3,9 @@
 import assert from 'node:assert/strict';
 import { MAX_NAME, type RateLimiter, TRAP_FIELD } from '../src/lib/form.ts';
 import { type NewsletterServices, signUp } from '../src/lib/newsletter.ts';
+import { TOKEN_FIELD } from '../src/lib/turnstile.ts';
 import { MAILCHIMP, sampleMailchimp } from './lib/sample-mailchimp.ts';
+import { TURNSTILE, withTurnstile } from './lib/sample-turnstile.ts';
 
 const logged: string[] = [];
 const keep = (...parts: unknown[]) => {
@@ -22,17 +24,19 @@ const working: typeof fetch = async (input, init) => {
   const { status, body } = mailchimp.answer(method, url.pathname.replace('/3.0', ''), authorization, String(init?.body ?? ''));
   return Response.json(body, { status });
 };
-globalThis.fetch = working;
+globalThis.fetch = withTurnstile(working);
 
 const services: NewsletterServices = {
   apiKey: MAILCHIMP.apiKey,
   audienceId: MAILCHIMP.audienceId,
+  turnstile: { secretKey: TURNSTILE.secretKey },
   visitorLimit: undefined,
   formLimit: undefined,
   ip: null,
 };
 const send = (fields: Record<string, string>, more: Partial<NewsletterServices> = {}) => {
   const form = new FormData();
+  form.set(TOKEN_FIELD, TURNSTILE.good);
   for (const [key, value] of Object.entries(fields)) form.set(key, value);
   return signUp(form, { ...services, ...more });
 };
@@ -77,7 +81,11 @@ const full: RateLimiter = { limit: async () => ({ success: false }) };
 const values = { email: 'visitor@example.com', firstName: '' };
 assert.deepEqual(await send({ email: values.email }, { visitorLimit: full, ip: '192.0.2.1' }), { status: 'limited', values });
 assert.deepEqual(await send({ email: values.email }, { formLimit: full }), { status: 'limited', values });
+const uncounted: RateLimiter = { limit: async () => assert.fail('a form Turnstile refused counts toward the limits') };
+for (const token of ['', TURNSTILE.used])
+  assert.deepEqual(await send({ email: values.email, [TOKEN_FIELD]: token }, { formLimit: uncounted }), { status: 'unverified', values });
 const failed = { status: 'error', values };
+assert.deepEqual(await send({ email: values.email }, { turnstile: { secretKey: undefined } }), failed);
 for (const missing of [{ apiKey: undefined }, { audienceId: undefined }, { apiKey: 'made-up-key' }])
   assert.deepEqual(await send({ email: values.email }, missing), failed);
 assert.deepEqual(methods(), []);
@@ -91,22 +99,23 @@ assert.ok(logged.at(-1)?.includes('401 API Key Invalid'));
 assert.deepEqual(methods(), ['GET', 'PUT', 'GET'], 'nothing is added after a failed lookup');
 // ---- a room signing up together: Mailchimp is full at first, and the site asks again
 let busy = 2;
-globalThis.fetch = async (input, init) =>
-  busy-- > 0 ? Response.json({ title: 'Too Many Requests' }, { status: 429 }) : working(input, init);
+globalThis.fetch = withTurnstile(async (input, init) =>
+  busy-- > 0 ? Response.json({ title: 'Too Many Requests' }, { status: 429 }) : working(input, init),
+);
 assert.deepEqual(await send({ email: 'crowd@example.com' }), { status: 'sent' });
 assert.equal(mailchimp.contact('crowd@example.com')?.status, 'pending');
 busy = Number.POSITIVE_INFINITY;
 assert.deepEqual(await send({ email: values.email }), failed, 'it gives up in the end');
 assert.ok(logged.at(-1)?.includes('429'));
 
-globalThis.fetch = async () => new Response('<html>', { status: 502 });
+globalThis.fetch = withTurnstile(async () => new Response('<html>', { status: 502 }));
 assert.deepEqual(await send({ email: values.email }), failed, 'an answer that is not JSON');
-globalThis.fetch = async () => {
+globalThis.fetch = withTurnstile(async () => {
   throw new TypeError(values.email);
-};
+});
 assert.deepEqual(await send({ email: values.email }), failed);
 
-assert.equal(logged.length, 11);
+assert.equal(logged.length, 14);
 assert.ok(
   logged.every((line) => !/@|sample|made-up|192\.0\.2/i.test(line)),
   `a log line holds an address, a name or the key: ${logged.join(' | ')}`,

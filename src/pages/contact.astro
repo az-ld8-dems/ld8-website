@@ -1,17 +1,19 @@
 ---
 /**
- * The contact form: a plain form this page answers itself, so it works without JavaScript. A message is emailed to the committee's
+ * The contact form: a plain form this page answers itself, with Turnstile's check against spam, which needs JavaScript
+ * (src/components/Turnstile.astro). A message is emailed to the committee's
  * inbox, and a volunteer's added to the committee's spreadsheet (src/lib/contact.ts); the site keeps neither. A sent message redirects to ?sent, so reloading the page doesn't send it again.
  * While FORMS_OPEN (src/lib/site.ts) is false, the page says so and points to the events, and posted messages are refused unread.
  */
 import { env } from 'cloudflare:workers';
+import Turnstile from '../components/Turnstile.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
 import { type ContactField, type ContactValues, MAX_MESSAGE, sendContact } from '../lib/contact';
 import { MAX_EMAIL, MAX_NAME, TRAP_FIELD } from '../lib/form';
 import { precinctById } from '../lib/precinct-finder';
-import { CONTACT_ADDRESS, FORMS_OPEN } from '../lib/site';
+import { FORMS_OPEN } from '../lib/site';
 import type { GoogleBinding } from '../lib/volunteer-sheet';
 
 const t = useTranslations(defaultLocale);
@@ -30,7 +32,7 @@ let values: ContactValues = {
   newsletter: false,
 };
 let invalid: ContactField[] = [];
-let notSent: 'limited' | 'error' | null = null;
+let notSent: 'unverified' | 'limited' | 'error' | null = null;
 
 if (Astro.request.method === 'POST' && !FORMS_OPEN) {
   // Scripts can post without loading the form, so hiding it isn't enough. Nothing is read, emailed or added to a list.
@@ -46,6 +48,7 @@ if (Astro.request.method === 'POST' && !FORMS_OPEN) {
     email: env.CONTACT_EMAIL,
     volunteers: { google: env.GOOGLE_SHEETS ?? standIn(env.GOOGLE_URL), sheetId: env.VOLUNTEER_SHEET_ID },
     mailchimp: { apiKey: env.MAILCHIMP_API_KEY, audienceId: env.MAILCHIMP_AUDIENCE_ID, url: env.MAILCHIMP_URL },
+    turnstile: { secretKey: env.TURNSTILE_SECRET_KEY, url: env.TURNSTILE_URL },
     visitorLimit: env.CONTACT_VISITOR_LIMIT,
     formLimit: env.CONTACT_FORM_LIMIT,
     ip: Astro.request.headers.get('CF-Connecting-IP'),
@@ -57,7 +60,7 @@ if (Astro.request.method === 'POST' && !FORMS_OPEN) {
     Astro.response.status = 400;
   } else {
     notSent = result.status;
-    Astro.response.status = result.status === 'limited' ? 429 : 503;
+    Astro.response.status = { unverified: 403, limited: 429, error: 503 }[result.status];
   }
 }
 const sent = FORMS_OPEN && Astro.request.method === 'GET' && Astro.url.searchParams.has('sent');
@@ -68,6 +71,7 @@ const fixes = {
   message: t('contact.invalidMessage'),
 } satisfies Record<ContactField, string>;
 const problems = {
+  unverified: { title: t('turnstile.title'), text: t('turnstile.text') },
   limited: { title: t('contact.limitedTitle'), text: t('contact.limited') },
   error: { title: t('contact.errorTitle'), text: t('contact.error') },
 };
@@ -109,9 +113,7 @@ const outcome = sent ? t('contact.sentTitle') : problemTitle;
           <section class="form-problem" aria-labelledby="problem-title">
             <h2 id="problem-title">{problemTitle}</h2>
             {problem && (
-              <p>
-                {problem.text} <a href={`mailto:${CONTACT_ADDRESS}`}>{CONTACT_ADDRESS}</a>.
-              </p>
+              <p>{problem.text}</p>
             )}
             {invalid.length > 0 && (
               <ul>
@@ -193,6 +195,8 @@ const outcome = sent ? t('contact.sentTitle') : problemTitle;
             <label for={TRAP_FIELD}>{t('contact.trap')}</label>
             <input id={TRAP_FIELD} name={TRAP_FIELD} type="text" tabindex="-1" autocomplete="off" />
           </div>
+
+          <Turnstile />
 
           <p>
             <button class="button" type="submit">{t('contact.send')}</button>

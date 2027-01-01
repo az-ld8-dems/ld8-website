@@ -3,7 +3,7 @@
  */
 
 /**
- * The committee's inbox: shown in the footer, and where the contact form's messages go. Cloudflare only delivers to an address
+ * The committee's inbox, where the contact form's messages go. No page shows it. Cloudflare only delivers to an address
  * verified in its dashboard (README → Contact form), so verify a new one before changing this. Change it in cloudflare.config.ts too.
  */
 export const CONTACT_ADDRESS = 'azld8democrats@gmail.com';
@@ -16,8 +16,8 @@ export const CONTACT_SENDER = 'website@azld8cures.com';
 
 /**
  * Whether the contact form (volunteers' messages included) and the newsletter signup show and accept anything. Off since December 27,
- * 2026, because of spam, until Cloudflare Turnstile is on both (README → Contact form). While they're off, no page shows
- * CONTACT_ADDRESS either, and theirs link to the events and the past newsletters.
+ * 2026, because of spam, until Cloudflare Turnstile's keys are set (README → Turnstile). While they're off,
+ * their pages link to the events and the past newsletters.
  */
 export const FORMS_OPEN: boolean = false;
 

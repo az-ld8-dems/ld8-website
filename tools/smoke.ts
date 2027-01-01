@@ -11,6 +11,7 @@ import { linkText } from '../src/lib/calendar-feed.ts';
 import type { PcSeatData } from '../src/lib/pc-seats.ts';
 import type { PrecinctData } from '../src/lib/precincts.ts';
 import { CONTACT_ADDRESS, FORMS_OPEN } from '../src/lib/site.ts';
+import { TOKEN_FIELD, TURNSTILE_SCRIPT } from '../src/lib/turnstile.ts';
 import { chromiumQuirks } from './lib/chromium-quirks.ts';
 import { crawl } from './lib/crawl.ts';
 import { firefoxQuirks } from './lib/firefox-quirks.ts';
@@ -18,6 +19,7 @@ import { CALENDAR } from './lib/sample-calendar.ts';
 import { SAMPLE } from './lib/sample-content.ts';
 import { GEOCODER } from './lib/sample-geocoder.ts';
 import { MAILCHIMP } from './lib/sample-mailchimp.ts';
+import { TURNSTILE, WIDGET_SCRIPT } from './lib/sample-turnstile.ts';
 import { startTestServer } from './lib/test-server.ts';
 import { webkitQuirks } from './lib/webkit-quirks.ts';
 
@@ -90,12 +92,19 @@ const server = await startTestServer().catch(async (error: unknown) => {
 });
 const base = server.base;
 
-function context(opts: { dark?: boolean; phone?: boolean } = {}): Promise<BrowserContext> {
-  return browser.newContext({
+async function context(opts: { dark?: boolean; phone?: boolean } = {}): Promise<BrowserContext> {
+  const ctx = await browser.newContext({
     colorScheme: opts.dark ? 'dark' : 'light',
     viewport: opts.phone ? { width: 375, height: 812 } : { width: 1280, height: 800 },
     hasTouch: opts.phone === true,
   });
+  await fakeTurnstile(ctx);
+  return ctx;
+}
+
+// The forms' Turnstile widget, without asking Cloudflare: a script that adds a good token (tools/lib/sample-turnstile.ts).
+async function fakeTurnstile(ctx: BrowserContext): Promise<void> {
+  await ctx.route(TURNSTILE_SCRIPT, (route) => route.fulfill({ contentType: 'text/javascript', body: WIDGET_SCRIPT }));
 }
 
 // Collects what the page complains about while the test drives it. `allowed` are statuses this page is expected to get.
@@ -123,15 +132,16 @@ function watch(page: Page, where: () => string, allowed: number[] = []): void {
   });
 }
 
-// The code of every script on the page, whether it is in the page or in a file of its own.
+// The code of every script on the page but Turnstile's, whether it is in the page or in a file of its own.
 async function scriptTexts(page: Page): Promise<string[]> {
   const scripts = await page
-    .locator('script')
+    .locator(`script:not([src="${TURNSTILE_SCRIPT}"])`)
     .evaluateAll((all) => all.map((s) => ({ src: s.getAttribute('src'), text: s.textContent ?? '' })));
   return Promise.all(scripts.map(async ({ src, text }) => (src ? (await fetch(new URL(src, page.url()))).text() : text)));
 }
 
 async function check(page: Page, where: string): Promise<void> {
+  expect(where, !(await page.content()).includes(CONTACT_ADDRESS), "the page shows the committee's email address");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   if (overflow > 0) problem(where, `the page overflows sideways by ${overflow}px`);
   const h1s = await page.locator('h1').count();
@@ -160,9 +170,9 @@ try {
       where = `${path} (${label})`;
       const res = await page.goto(`${base}${path}`);
       expect(where, res?.status() === status, `status ${res?.status()}, expected ${status}`);
-      // Public pages are plain HTML. React and the other bundles in the build are for the EmDash admin only. There are two exceptions:
-      // the precinct finder's map, one module, and on a page with a photo, the small script of EmDash's image component, which clears
-      // the blurred stand-in once the photo is in (photos show without it). Counted before axe, which adds its own.
+      // Public pages are plain HTML. React and the other bundles in the build are for the EmDash admin only. There are three exceptions:
+      // Turnstile's widget, on the two forms and nowhere else; the precinct finder's map, one module; and on a page with a photo, the
+      // small script of EmDash's image component, which clears the blurred stand-in once the photo is in (photos show without it). Counted before axe, which adds its own.
       const scripts = await scriptTexts(page);
       const placeholder = scripts.filter((text) => text.includes(PLACEHOLDER_MODULE)).length;
       const photos = await page.locator('main img').count();
@@ -170,10 +180,11 @@ try {
       const others = scripts.length - placeholder;
       const allowed = path === '/find-your-precinct' ? 1 : 0;
       expect(where, others === allowed, `${others} other <script> element(s), expected ${allowed}`);
+      const widgets = await page.locator(`form .cf-turnstile, script[src="${TURNSTILE_SCRIPT}"]`).count();
+      const wanted = FORMS_OPEN && ['/contact', '/newsletter'].includes(path) ? 2 : 0;
+      expect(where, widgets === wanted, `${widgets} of Turnstile's widget and script, expected ${wanted}`);
       const found = await page.getByText(shows, { exact: false }).first().isVisible();
       expect(where, found, `does not show "${shows}"`);
-      const address = (await page.content()).includes(CONTACT_ADDRESS);
-      expect(where, address === FORMS_OPEN, address ? 'shows the email address while the forms are off' : 'the email address is missing');
       await check(page, where);
     }
     await ctx.close();
@@ -543,31 +554,58 @@ try {
       expect(where, message.includes(`precinct ${pcSome.number} (${pcSome.name})`), `the message starts "${message.trim()}"`);
     }
   }
-  // The contact form, sent without scripts through the local runtime's pretend email binding (nothing leaves the machine): the thank-you
-  // page after a good message, and the form with the visitor's words kept after a bad one the browser itself would have let through.
+  // Without JavaScript there's no Turnstile, so the forms say what to do instead, and refuse what's sent with the visitor's words kept.
   if (FORMS_OPEN) {
-    where = 'contact: sent';
-    await plain.goto(`${base}/contact`);
-    await plain.getByLabel(/Your name/).fill('Sample Visitor');
-    await plain.getByLabel(/Email address/).fill('visitor@example.com');
-    await plain.getByLabel(/Message/).fill('A made-up message.');
-    await plain.getByRole('checkbox', { name: 'Volunteer' }).check();
-    await plain.getByRole('checkbox', { name: 'Get the newsletter by email' }).check();
-    await Promise.all([plain.waitForURL('**/contact?sent&newsletter'), plain.getByRole('button', { name: 'Send message' }).click()]);
-    expect(where, await plain.getByRole('heading', { level: 1, name: 'Message sent' }).isVisible(), 'no confirmation after sending');
-  }
-  if (FORMS_OPEN) {
-    // The newsletter, against a made-up Mailchimp (tools/lib/sample-mailchimp.ts).
-    where = 'newsletter: sent';
-    await plain.goto(`${base}/`);
-    await Promise.all([plain.waitForURL('**/newsletter'), plain.getByRole('link', { name: 'Sign up for the newsletter' }).click()]);
-    await plain.getByLabel(/Email address/).fill('visitor@example.com');
-    await plain.getByLabel(/First name/).fill('Sample');
-    await Promise.all([plain.waitForURL('**/newsletter?sent'), plain.getByRole('button', { name: 'Sign up' }).click()]);
-    expect(where, await plain.getByRole('heading', { level: 1, name: 'Check your email' }).isVisible(), 'no confirmation after signing up');
+    where = 'newsletter: no JavaScript';
+    await plain.goto(`${base}/newsletter`);
+    // Playwright's getByText skips everything in a <noscript>, shown or not.
+    expect(where, await plain.locator('noscript p').isVisible(), 'no note that the form needs JavaScript');
+    for (const path of ['/contact', '/newsletter']) {
+      where = `${path}: no token`;
+      const answer = await fetch(`${base}${path}`, {
+        method: 'POST',
+        body: new URLSearchParams({ name: 'Sample Visitor', email: 'visitor@example.com', message: 'A made-up message.' }),
+        redirect: 'manual',
+      });
+      const html = await answer.text();
+      expect(where, answer.status === 403, `a form without Turnstile's token answers ${answer.status}, not 403`);
+      expect(
+        where,
+        html.includes('We couldn’t check that you’re a person') &&
+          html.includes('value="visitor@example.com"') &&
+          !html.includes(CONTACT_ADDRESS),
+        "it does not say why, or keep the visitor's address, or it shows the committee's",
+      );
+    }
   }
   // No axe here: it runs as a script, which this page can't. The same markup is checked with scripts on above.
   await plainCtx.close();
+
+  // The contact form, sent through the local runtime's pretend email binding (nothing leaves the machine): the thank-you
+  // page after a good message, and the form with the visitor's words kept after a bad one the browser itself would have let through.
+  if (FORMS_OPEN) {
+    const sendCtx = await context();
+    const form = await sendCtx.newPage();
+    watch(form, () => where);
+    where = 'contact: sent';
+    await form.goto(`${base}/contact`);
+    await form.getByLabel(/Your name/).fill('Sample Visitor');
+    await form.getByLabel(/Email address/).fill('visitor@example.com');
+    await form.getByLabel(/Message/).fill('A made-up message.');
+    await form.getByRole('checkbox', { name: 'Volunteer' }).check();
+    await form.getByRole('checkbox', { name: 'Get the newsletter by email' }).check();
+    await Promise.all([form.waitForURL('**/contact?sent&newsletter'), form.getByRole('button', { name: 'Send message' }).click()]);
+    expect(where, await form.getByRole('heading', { level: 1, name: 'Message sent' }).isVisible(), 'no confirmation after sending');
+    // The newsletter, against a made-up Mailchimp (tools/lib/sample-mailchimp.ts).
+    where = 'newsletter: sent';
+    await form.goto(`${base}/`);
+    await Promise.all([form.waitForURL('**/newsletter'), form.getByRole('link', { name: 'Sign up for the newsletter' }).click()]);
+    await form.getByLabel(/Email address/).fill('visitor@example.com');
+    await form.getByLabel(/First name/).fill('Sample');
+    await Promise.all([form.waitForURL('**/newsletter?sent'), form.getByRole('button', { name: 'Sign up' }).click()]);
+    expect(where, await form.getByRole('heading', { level: 1, name: 'Check your email' }).isVisible(), 'no confirmation after signing up');
+    await sendCtx.close();
+  }
 
   if (FORMS_OPEN) {
     where = 'contact: invalid';
@@ -652,7 +690,7 @@ try {
       const answer = await fetch(`${base}/contact`, {
         method: 'POST',
         headers: visitor,
-        body: new URLSearchParams(fields),
+        body: new URLSearchParams({ ...fields, [TOKEN_FIELD]: TURNSTILE.good }),
         redirect: 'manual',
       });
       await answer.arrayBuffer();
@@ -660,6 +698,7 @@ try {
     }
     expect(where, status === 429, `the last of 62 messages in a row answers ${status}, not 429`);
     const manyCtx = await browser.newContext({ extraHTTPHeaders: visitor });
+    await fakeTurnstile(manyCtx);
     const many = await manyCtx.newPage();
     watch(many, () => where, [429]);
     await many.goto(`${base}/contact?volunteer`);

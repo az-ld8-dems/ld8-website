@@ -16,6 +16,11 @@ declare module 'cloudflare:workers' {
     MAILCHIMP_AUDIENCE_ID?: string;
     /** Overrides Mailchimp's address (the smoke test points it at a made-up one). */
     MAILCHIMP_URL?: string;
+    /** Cloudflare Turnstile's two keys for the forms: the public one the page shows, and the one that confirms its answers. */
+    TURNSTILE_SITE_KEY?: string;
+    TURNSTILE_SECRET_KEY?: string;
+    /** Overrides the address that confirms them (the smoke test points it at a made-up one). */
+    TURNSTILE_URL?: string;
     /** Google Sheets, signed in as the site's service account (not in the tests), and the volunteer spreadsheet's ID, from its address. */
     GOOGLE_SHEETS?: import('./lib/volunteer-sheet.ts').GoogleBinding;
     VOLUNTEER_SHEET_ID?: string;

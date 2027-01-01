@@ -4,8 +4,10 @@ import assert from 'node:assert/strict';
 import { type ContactServices, type EmailBinding, MAX_MESSAGE, sendContact } from '../src/lib/contact.ts';
 import { MAX_NAME, type RateLimiter, TRAP_FIELD, visitorKey } from '../src/lib/form.ts';
 import { CONTACT_ADDRESS, CONTACT_SENDER } from '../src/lib/site.ts';
+import { TOKEN_FIELD } from '../src/lib/turnstile.ts';
 import { GOOGLE, sampleGoogle } from './lib/sample-google.ts';
 import { MAILCHIMP, sampleMailchimp } from './lib/sample-mailchimp.ts';
+import { TURNSTILE, withTurnstile } from './lib/sample-turnstile.ts';
 
 const logged: string[] = [];
 const keep = (...parts: unknown[]) => {
@@ -17,13 +19,13 @@ console.warn = keep;
 // The spreadsheet and Mailchimp, both made up.
 const google = sampleGoogle();
 const mailchimp = sampleMailchimp();
-const services: typeof fetch = async (input, init) => {
+const services = withTurnstile(async (input, init) => {
   const url = new URL(String(input));
   const authorization = new Headers(init?.headers).get('Authorization') ?? undefined;
   const sent = String(init?.body ?? '');
   const { status, body } = mailchimp.answer(init?.method ?? 'GET', url.pathname.replace('/3.0', ''), authorization, sent);
   return Response.json(body, { status });
-};
+});
 globalThis.fetch = services;
 
 type Email = Parameters<EmailBinding['send']>[0];
@@ -43,6 +45,7 @@ const using = (email: EmailBinding | undefined, more: Partial<ContactServices> =
   email,
   volunteers: { google: google.binding, sheetId: GOOGLE.sheetId },
   mailchimp: { apiKey: MAILCHIMP.apiKey, audienceId: MAILCHIMP.audienceId },
+  turnstile: { secretKey: TURNSTILE.secretKey },
   visitorLimit: undefined,
   formLimit: undefined,
   ip: null,
@@ -51,6 +54,7 @@ const using = (email: EmailBinding | undefined, more: Partial<ContactServices> =
 const good = { name: 'Sample Visitor', email: 'visitor@example.com', message: 'A made-up message.\r\nSecond line.' };
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
+  data.set(TOKEN_FIELD, TURNSTILE.good);
   for (const [key, value] of Object.entries(fields)) data.set(key, value);
   return data;
 };
@@ -93,9 +97,9 @@ assert.deepEqual(mailchimp.contact(good.email), { status: 'pending' });
 
 // ---- when either fails, the message still goes, and says what to do by hand
 outbox.splice(0);
-globalThis.fetch = async () => {
+globalThis.fetch = withTurnstile(async () => {
   throw new TypeError(good.email);
-};
+});
 const noSheet = using(working, { volunteers: { google: google.binding, sheetId: 'another-sheet' } });
 assert.deepEqual(await sendContact(form({ ...good, volunteer: 'yes', newsletter: 'yes' }), noSheet), { status: 'sent', confirm: false });
 globalThis.fetch = services;
@@ -144,6 +148,22 @@ assert.ok(logged.at(-1)?.includes('E_RECIPIENT_NOT_ALLOWED'), "Cloudflare's code
 assert.deepEqual(await sendContact(form(good), using(failing(new TypeError(good.email)))), kept);
 assert.deepEqual(await sendContact(form(good), using(undefined)), kept, 'no binding');
 
+// ---- Turnstile refuses, or can't be asked: nothing is sent or added, and it doesn't count toward the limits
+const uncounted: RateLimiter = { limit: async () => assert.fail('a form Turnstile refused counts toward the limits') };
+const everything = { ...good, volunteer: 'yes', newsletter: 'yes' };
+const ticks = { ...kept.values, volunteer: true, newsletter: true };
+for (const token of ['', TURNSTILE.used])
+  assert.deepEqual(await sendContact(form({ ...everything, [TOKEN_FIELD]: token }), using(working, { formLimit: uncounted })), {
+    status: 'unverified',
+    values: ticks,
+  });
+assert.deepEqual(await sendContact(form(everything), using(working, { turnstile: { secretKey: undefined } })), {
+  status: 'error',
+  values: ticks,
+});
+assert.equal(outbox.length, 0);
+assert.equal(google.rows.length, 0);
+
 // ---- the limits
 const limiter = (max: number) => {
   const counts = new Map<string, number>();
@@ -181,7 +201,7 @@ assert.equal(visitorKey('2001:db8::1'), '2001:db8:0:0');
 assert.equal(visitorKey('::1'), '0:0:0:0');
 assert.equal(visitorKey(null), null);
 
-assert.equal(logged.length, 12);
+assert.equal(logged.length, 15);
 assert.ok(
   logged.every((line) => !/visitor@|sample|made-up|192\.0\.2/i.test(line)),
   `a log line holds the message or an IP address: ${logged.join(' | ')}`,
