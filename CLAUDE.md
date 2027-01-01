@@ -25,7 +25,7 @@ for how it fits together. The rules follow the cure tracker's (Ballot-Wrangler/c
 - Content types live in `.emdash/seed.json`. `emdash-env.d.ts` is generated from them when the dev server starts: commit it after a
   schema change. `tools/test-seed.ts` lists the fields the pages read.
 - Dates render in Arizona time through `src/lib/format.ts`; never format a date with the runtime's zone.
-- `tools/` runs directly in Node 24 (types stripped): only erasable TypeScript, `.ts` in imports, `import type` for types.
+- `tools/` runs directly in Node 26 (types stripped): only erasable TypeScript, `.ts` in imports, `import type` for types.
 - Accessible: keyboard, screen readers, visible focus, contrast; motion only inside `prefers-reduced-motion: no-preference`.
   axe and Lighthouse (100 for accessibility, best practices and SEO) are CI checks.
 
