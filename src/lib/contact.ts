@@ -8,6 +8,7 @@ import { arizonaDay } from './format.ts';
 import type { MailchimpAccount } from './mailchimp.ts';
 import { askToConfirm } from './newsletter.ts';
 import { CONTACT_ADDRESS, CONTACT_SENDER } from './site.ts';
+import { type TurnstileAccount, turnstileProblem } from './turnstile.ts';
 import { addRow, type VolunteerSheet } from './volunteer-sheet.ts';
 
 export const MAX_MESSAGE = 5000;
@@ -28,6 +29,7 @@ export interface ContactServices extends RateLimits {
   email: EmailBinding | undefined;
   volunteers: VolunteerSheet;
   mailchimp: MailchimpAccount;
+  turnstile: TurnstileAccount;
 }
 
 export type ContactField = 'name' | 'email' | 'message';
@@ -40,6 +42,8 @@ export type ContactResult =
   | { status: 'sent'; confirm: boolean }
   /** `fields` are the ones to fix, in the form's order. */
   | { status: 'invalid'; values: ContactValues; fields: ContactField[] }
+  /** Turnstile's check didn't pass. */
+  | { status: 'unverified'; values: ContactValues }
   /** Too many messages in the last minute, from this visitor or from everyone. */
   | { status: 'limited'; values: ContactValues }
   | { status: 'error'; values: ContactValues };
@@ -65,6 +69,9 @@ export async function sendContact(form: FormData, services: ContactServices): Pr
   if (values.message === '' || values.message.length > MAX_MESSAGE) fields.push('message');
   if (fields.length > 0) return { status: 'invalid', values, fields };
 
+  // Before the limits, so a flood of scripts doesn't use up everyone's.
+  const unchecked = await turnstileProblem(form, services.turnstile, 'contact');
+  if (unchecked) return { status: unchecked, values };
   const limitedTo = await limitedBy(services, 'contact');
   if (limitedTo) {
     console.warn(`[contact] a message was refused: too many from ${limitedTo}`);

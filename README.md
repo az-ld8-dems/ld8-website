@@ -54,11 +54,11 @@ run with one.) Local secrets go in `.env` ([`.env.example`](.env.example)).
 | ----------------- | --------------------------------------------- |
 | `npm run dev`     | Dev server (`workerd` via Vite plugin)        |
 | `npm run build`   | Production build to `.cloudflare/output/`     |
-| `npm run build:test` | The build the smoke test and Lighthouse run: production, plus the four addresses they point at made-up services (`cloudflare.config.ts`) |
+| `npm run build:test` | The build the smoke test and Lighthouse run: production, plus the five addresses they point at made-up services (`cloudflare.config.ts`) |
 | `npm run preview` | Build, then serve on the real Workers runtime |
 | `npm run deploy`  | Build, then `cf deploy --prebuilt`            |
 | `npm run typecheck` | `astro check` for the site, `tsc` for `tools/` |
-| `npm test`        | Unit tests: date formatting, PDF links, the calendar feed (recurring, moved and cancelled events), the precinct lookup and its data, the PC seat import, the address lookup, the contact form, the volunteer spreadsheet, the newsletter signup, the past newsletters, the EmDash seed, the content files, Lighthouse budget rules |
+| `npm test`        | Unit tests: date formatting, PDF links, the calendar feed (recurring, moved and cancelled events), the precinct lookup and its data, the PC seat import, the address lookup, Turnstile, the contact form, the volunteer spreadsheet, the newsletter signup, the past newsletters, the EmDash seed, the content files, Lighthouse budget rules |
 | `npm run check`   | Biome lint + format (warnings fail); `npm run fix` applies safe fixes |
 | `npm run smoke`   | Playwright through every page with axe, light/dark, phone/desktop (`SMOKE_BROWSER=firefox\|webkit` for the others) |
 | `npm run links -- --url …` | Crawls a running site from its homepage: lists published pages nothing links to, and broken links (the smoke test does the same with made-up content) |
@@ -214,17 +214,16 @@ names. Once [`pc-seats-reminder.yml`](ci-proposed/pc-seats-reminder.yml) is in `
 
 ## Contact form
 
-**The form and the [newsletter](#newsletter) signup are off** (since December 27, 2026, because of spam) until Cloudflare Turnstile is on both: `/contact`
-(`/contact?volunteer` included) and `/newsletter` say so and refuse anything posted, and no page shows the committee's email address. To turn them back on, set `FORMS_OPEN` to `true` in
-[`src/lib/site.ts`](src/lib/site.ts); the smoke test then checks the forms again. The rest of this section describes the form when it's on.
+To turn off this form and the [newsletter](#newsletter) signup, if spam gets through again, set `FORMS_OPEN` to `false` in
+[`src/lib/site.ts`](src/lib/site.ts): both pages then say they're off and refuse anything posted.
 
 [`/contact`](src/pages/contact.astro) emails each message to the committee's inbox through Cloudflare
 ([`src/lib/contact.ts`](src/lib/contact.ts), the `CONTACT_EMAIL` binding in [`cloudflare.config.ts`](cloudflare.config.ts)). "Reply"
 answers the visitor. Two checkboxes offer to volunteer ([below](#volunteer-spreadsheet)) and to get the
-[newsletter](#newsletter); the email says what was ticked. The site doesn't store messages or log what's in them. A hidden field catches simple spam scripts, and
+[newsletter](#newsletter); the email says what was ticked. The site doesn't store messages or log what's in them. [Turnstile](#turnstile) and a hidden field keep out spam scripts, and
 each visitor (by IP address, which the site doesn't store) can send 30 messages a minute, everyone together 120: past that, the page asks
 to wait a minute and keeps the message. The limits are in `cloudflare.config.ts`. The inbox
-(`CONTACT_ADDRESS`, also shown in the footer while the forms are on) and the sender (`CONTACT_SENDER`) are in [`src/lib/site.ts`](src/lib/site.ts)
+(`CONTACT_ADDRESS`, which no page shows) and the sender (`CONTACT_SENDER`) are in [`src/lib/site.ts`](src/lib/site.ts)
 and again in `cloudflare.config.ts`; change both together (`npm test` checks that they match). Local
 runs and the tests only pretend to send.
 
@@ -239,6 +238,29 @@ deploying the form** (or changing either address), in the account that holds the
 After the deploy, send a message from the live page and check that it arrives (look in spam too) and that Reply goes to the address
 you typed. If the page says the message wasn't sent, the Worker's logs have a line starting `[contact]` with Cloudflare's
 [error code](https://developers.cloudflare.com/email-service/api/send-emails/workers-api/).
+
+### Turnstile
+
+[Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) checks that a person is sending the contact form or the newsletter
+signup, usually without asking them anything. Its widget ([`src/components/Turnstile.astro`](src/components/Turnstile.astro)) sits above
+each form's button; the server then has Cloudflare confirm the answer ([`src/lib/turnstile.ts`](src/lib/turnstile.ts)) before anything is
+emailed or sent to Mailchimp. If the check fails, or Cloudflare can't be asked, the page keeps what was typed and asks to try
+again. It needs JavaScript; without it, the forms say so. It is free.
+
+**Set it up before merging.** A deploy stops while a secret named in `cloudflare.config.ts` has never been set.
+
+1. In the Cloudflare dashboard, open **Turnstile > Add widget**. Name it "LD8 website", add the hostnames `azld8cures.com` and
+   `azld8dems.org`, and pick the **Managed** mode. It gives a site key (public) and a secret key.
+2. Give both to the Worker. Each command asks for the value:
+
+   ```bash
+   npx cf workers secrets update TURNSTILE_SITE_KEY --worker azld8dems
+   npx cf workers secrets update TURNSTILE_SECRET_KEY --worker azld8dems
+   ```
+
+Local runs use Cloudflare's test keys, which always pass ([`.env.example`](.env.example)); add them to an older `.env`. If the live page
+says it couldn't check that you're a person, or the form wasn't sent, the Worker's logs have a line with "Turnstile" and Cloudflare's
+[error code](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/).
 
 ### Volunteer spreadsheet
 
@@ -298,13 +320,11 @@ isn't shared with the service account, or the Sheets API isn't enabled; a code s
 
 ## Newsletter
 
-**The signup is off for now**, with the contact form ([Contact form](#contact-form)). Past newsletters still show on News.
-
 [`/newsletter`](src/pages/newsletter.astro) asks Mailchimp to add an address to the committee's audience
 ([`src/lib/newsletter.ts`](src/lib/newsletter.ts)). Mailchimp emails the person a link to confirm, and only then are they on the list,
 so nobody can sign up someone else. Someone already on the list is left alone; someone who unsubscribed has to confirm again. The page
 says "Check your email" in each case, so it can't be used to look up who is on the list. The site stores nothing. It has the contact
-form's hidden field, and limits of its own in `cloudflare.config.ts`: 300 signups a minute from one visitor (a whole room can share the
+form's [Turnstile](#turnstile) check and hidden field, and limits of its own in `cloudflare.config.ts`: 300 signups a minute from one visitor (a whole room can share the
 venue's Wi-Fi), 600 from everyone. When Mailchimp is briefly full, the site waits a moment and asks again.
 
 **Set it up before merging.** A deploy stops while a secret named in `cloudflare.config.ts` has never been set.
@@ -324,7 +344,7 @@ After the deploy, sign up from the live page with an address that isn't on the l
 from pending to subscribed in Mailchimp after its link, and how the email looks: its wording is Mailchimp's, edited there with the
 audience's signup forms. If the page says you're not signed up yet, the Worker's logs have a line starting `[newsletter]` with
 Mailchimp's [error](https://mailchimp.com/developer/marketing/docs/errors/). Mailchimp can refuse an address that unsubscribed, bounced
-or was permanently deleted; the page then gives the committee's address.
+or was permanently deleted; the page then links to the contact form.
 
 ### Replacing the API key
 
@@ -522,6 +542,5 @@ turn on EmDash's i18n for that locale. English URLs don't change.
 ## Not done yet
 
 - Precinct finder: the representatives for each district, and links to the finder from the other pages
-- Cloudflare Turnstile on the contact form and the newsletter signup, then turning both back on ([Contact form](#contact-form))
 - `public/_headers` with CSP / `X-Frame-Options` / etc.
 - A broken-link check

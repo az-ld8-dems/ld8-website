@@ -5,13 +5,14 @@
 import { bindings, defineConfig, triggers } from 'cf/config';
 
 // The smoke test and Lighthouse run a build made with `--mode test` (`npm run build:test`, tools/lib/test-server.ts), which points the
-// site at a made-up calendar feed, geocoder, Mailchimp and Google Sheets. Locally, a Worker only gets a value from the environment for a declared secret, so
-// these four are declared in that mode only: production never mentions them.
+// site at a made-up calendar feed, geocoder, Mailchimp, Google Sheets and Turnstile. Locally, a Worker only gets a value from the environment for a declared secret, so
+// these five are declared in that mode only: production never mentions them.
 const testOnly = {
   CALENDAR_FEED_URL: bindings.secret(),
   GEOCODER_URL: bindings.secret(),
   MAILCHIMP_URL: bindings.secret(),
   GOOGLE_URL: bindings.secret(),
+  TURNSTILE_URL: bindings.secret(),
 };
 
 // Google Sheets for the volunteer spreadsheet, without a key: Google trusts this Worker to act as this service account (README → Volunteer
@@ -70,7 +71,11 @@ export default defineConfig(({ mode }) => ({
       // this file like the key above, and before deploying: a deploy stops when a declared secret has never been set.
       MAILCHIMP_API_KEY: bindings.secret(),
       MAILCHIMP_AUDIENCE_ID: bindings.secret(),
-      // Its limits, in signups a minute: only there to stop a runaway script. They're far above the contact form's because a whole room
+      // Cloudflare Turnstile's keys, for both forms (src/lib/turnstile.ts). Set outside this file, before deploying. The site key is
+      // public; it's kept with the secret one because they come as a pair.
+      TURNSTILE_SITE_KEY: bindings.secret(),
+      TURNSTILE_SECRET_KEY: bindings.secret(),
+      // The newsletter form's limits, in signups a minute: only there to stop a runaway script. They're far above the contact form's because a whole room
       // may sign up at once at an event, and everyone on the venue's Wi-Fi can count as one visitor.
       NEWSLETTER_VISITOR_LIMIT: bindings.rateLimit({ namespace: '8003', simple: { limit: 300, period: 60 } }),
       NEWSLETTER_FORM_LIMIT: bindings.rateLimit({ namespace: '8004', simple: { limit: 600, period: 60 } }),

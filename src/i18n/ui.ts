@@ -25,7 +25,6 @@ export const ui = {
     'nav.knowYourRights': 'Know Your Rights',
     'nav.protestGuidelines': 'Protest Guidelines',
 
-    'footer.contactHeading': 'Contact',
     'footer.resourcesHeading': 'Resources',
     'footer.followHeading': 'Follow us',
     'footer.rights': 'All rights reserved.',
@@ -68,13 +67,16 @@ export const ui = {
     'contact.invalidEmail': 'Type your full email address, like name@example.com.',
     'contact.invalidMessage': 'Type a message of up to 5,000 characters.',
     'contact.errorTitle': 'Your message wasn’t sent',
-    'contact.error': 'Something went wrong on our side. What you typed is still below: try again in a few minutes, or email us at',
+    'contact.error': 'Something went wrong on our side. What you typed is still below: try again in a few minutes.',
     'contact.limitedTitle': 'Please wait a minute',
-    'contact.limited':
-      'We’re getting a lot of messages right now, so yours wasn’t sent. It’s still below: send it again in a minute, or email us at',
+    'contact.limited': 'We’re getting a lot of messages right now, so yours wasn’t sent. It’s still below: send it again in a minute.',
     'contact.trap': 'Leave this empty',
     'contact.pcMessage': 'I’d like to get in touch with the Democratic PCs in precinct',
 
+    'turnstile.title': 'We couldn’t check that you’re a person',
+    'turnstile.text':
+      'What you typed is still below. Wait for the check above the button to finish, then send it again. If it keeps failing, try another browser.',
+    'turnstile.noScript': 'This form needs JavaScript, to keep out spam. Turn it on, then reload the page.',
     'newsletter.title': 'Newsletter',
     'newsletter.intro': 'Get LD8 news, meetings and volunteer opportunities by email. You can unsubscribe at any time.',
     'newsletter.closed': 'Newsletter signup is off for now. Please check back soon.',
@@ -86,11 +88,13 @@ export const ui = {
     'newsletter.home': 'Sign up for the newsletter',
     'newsletter.sentTitle': 'Check your email',
     'newsletter.sent':
-      'If you’re not already on our list, we’ve sent you an email. Open it and follow the link to confirm: you’re not signed up until you do. If it doesn’t come in a few minutes, look in your spam folder or write to us at',
+      'If you’re not already on our list, we’ve sent you an email. Open it and follow the link to confirm: you’re not signed up until you do. If it doesn’t come in a few minutes, look in your spam folder or',
+    'newsletter.contact': 'send us a message',
+    'newsletter.askUs': 'Or ask us to add you',
     'newsletter.another': 'Sign up another address',
     'newsletter.errorTitle': 'You’re not signed up yet',
-    'newsletter.error': 'We couldn’t sign up that address. Try again in a few minutes, or ask us to add you:',
-    'newsletter.limited': 'We’re getting a lot of signups right now. Try again in a minute, or ask us to add you:',
+    'newsletter.error': 'We couldn’t sign up that address. Try again in a few minutes.',
+    'newsletter.limited': 'We’re getting a lot of signups right now. Try again in a minute.',
 
     'events.empty': 'No events on the calendar in the next two months.',
     'events.unavailable': 'The calendar couldn’t be loaded right now.',
