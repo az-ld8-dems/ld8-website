@@ -58,7 +58,7 @@ run with one.) Local secrets go in `.env` ([`.env.example`](.env.example)).
 | `npm run preview` | Build, then serve on the real Workers runtime |
 | `npm run deploy`  | Build, then `cf deploy --prebuilt`            |
 | `npm run typecheck` | `astro check` for the site, `tsc` for `tools/` |
-| `npm test`        | Unit tests: date formatting, PDF links, the calendar feed (recurring, moved and cancelled events), the precinct lookup and its data, the PC seat import, the address lookup, Turnstile, the contact form, the volunteer spreadsheet, the newsletter signup, the past newsletters, the EmDash seed, the content files, Lighthouse budget rules |
+| `npm test`        | Unit tests: date formatting, PDF links, the calendar feed (recurring, moved and cancelled events), the precinct lookup and its data, the PC seat import, the address lookup, Turnstile, the contact form, the contact spreadsheet, the newsletter signup, the past newsletters, the EmDash seed, the content files, Lighthouse budget rules |
 | `npm run check`   | Biome lint + format (warnings fail); `npm run fix` applies safe fixes |
 | `npm run smoke`   | Playwright through every page with axe, light/dark, phone/desktop (`SMOKE_BROWSER=firefox\|webkit` for the others) |
 | `npm run links -- --url …` | Crawls a running site from its homepage: lists published pages nothing links to, and broken links (the smoke test does the same with made-up content) |
@@ -219,8 +219,8 @@ To turn off this form and the [newsletter](#newsletter) signup, if spam gets thr
 
 [`/contact`](src/pages/contact.astro) emails each message to the committee's inbox through Cloudflare
 ([`src/lib/contact.ts`](src/lib/contact.ts), the `CONTACT_EMAIL` binding in [`cloudflare.config.ts`](cloudflare.config.ts)). "Reply"
-answers the visitor. Two checkboxes offer to volunteer ([below](#volunteer-spreadsheet)) and to get the
-[newsletter](#newsletter); the email says what was ticked. The site doesn't store messages or log what's in them. [Turnstile](#turnstile) and a hidden field keep out spam scripts, and
+answers the visitor. Each message is also added to the committee's [spreadsheet](#contact-spreadsheet), and a checkbox signs the visitor up
+for the [newsletter](#newsletter). The site itself doesn't store messages or log what's in them. [Turnstile](#turnstile) and a hidden field keep out spam scripts, and
 each visitor (by IP address, which the site doesn't store) can send 30 messages a minute, everyone together 120: past that, the page asks
 to wait a minute and keeps the message. The limits are in `cloudflare.config.ts`. The inbox
 (`CONTACT_ADDRESS`, which no page shows) and the sender (`CONTACT_SENDER`) are in [`src/lib/site.ts`](src/lib/site.ts)
@@ -262,23 +262,25 @@ Local runs use Cloudflare's test keys, which always pass ([`.env.example`](.env.
 says it couldn't check that you're a person, or the form wasn't sent, the Worker's logs have a line with "Turnstile" and Cloudflare's
 [error code](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/).
 
-### Volunteer spreadsheet
+### Contact spreadsheet
 
-When someone ticks **Volunteer**, or writes "volunteer" in the message, their message is also added to a Google spreadsheet
-([`src/lib/volunteer-sheet.ts`](src/lib/volunteer-sheet.ts)), as a new row on its first tab: date, name, email address, message, and which
-of the two it was. The email still goes to the inbox, with "Volunteer" in its subject. If the row can't be added, the email says to add
-them by hand. `/contact?volunteer` opens the form with the box ticked.
+Each message is added to the committee's Google spreadsheet ([`src/lib/contact-sheet.ts`](src/lib/contact-sheet.ts)), as a new row on its
+**first tab**. It's the spreadsheet that collects the committee's Google Form, so the contact form asks the same things, in this order:
+Timestamp, What would you like to be contacted about?, First Name, Last Name, Email, Phone number, Message, Subscribe to newsletter? (Yes
+or No). Don't move, add or remove columns without changing `addToSheet` in [`src/lib/contact.ts`](src/lib/contact.ts). The topics are
+`TOPICS` there: keep their words the same as the Google Form's choices. If the row can't be added, the email says to add it by hand.
+`/contact?volunteer` opens the form with "Volunteering" chosen.
 
 The site acts as a Google **service account**: a robot that can open only the files shared with it. No key is stored anywhere. Google is
 told to trust this one Cloudflare Worker, and Cloudflare signs each request in
 ([federated credentials](https://developers.cloudflare.com/workers/configuration/federated-credentials/google-cloud/), in open beta since
 December 2026). **Set it up before merging**, in the committee's Google account:
 
-1. **Spreadsheet.** Make one, with these headings in the first row of the first tab: Date, Name, Email, Message, How we know. Its ID is the
+1. **Spreadsheet.** Its first tab needs the headings above in its first row, in that order. Its ID is the
    long part of its address, between `/d/` and `/edit`. Give it to the Worker:
 
    ```bash
-   npx cf workers secrets update VOLUNTEER_SHEET_ID --worker azld8dems --type secret_text
+   npx cf workers secrets update CONTACT_SHEET_ID --worker azld8dems --type secret_text
    ```
 
 2. **Project.** At [console.cloud.google.com](https://console.cloud.google.com/), create a project named "LD8 website".
@@ -309,12 +311,13 @@ December 2026). **Set it up before merging**, in the committee's Google account:
    ```
 
 5. **Share the spreadsheet** with the service account it prints, as an **Editor**, with "Notify people" unticked. Share it only with
-   people who should see volunteers' details.
+   people who should see the messages and their senders' details.
 6. **Configuration.** Put the project number and the service account in `cloudflare.config.ts` (`GOOGLE_PROJECT_NUMBER`,
    `GOOGLE_SERVICE_ACCOUNT`). They aren't secrets. `npm test` fails until they're filled in.
 
-This can't be tried on a development machine: Cloudflare signs in only for the deployed Worker. After the deploy, send a message with the box
-ticked and check the row. If it's missing, the Worker's logs have a line starting `[contact]`. `PERMISSION_DENIED` means the spreadsheet
+This can't be tried on a development machine: Cloudflare signs in only for the deployed Worker. After the deploy, send a message
+and check the row. If the timestamp shows as a number like 46364.68, select column A and pick **Format > Number > Date time**. If the row is
+missing, the Worker's logs have a line starting `[contact]`. `PERMISSION_DENIED` means the spreadsheet
 isn't shared with the service account, or the Sheets API isn't enabled; a code starting `gcp_` means Google didn't accept the sign-in
 ([what each means](https://developers.cloudflare.com/workers/configuration/federated-credentials/google-cloud/)).
 

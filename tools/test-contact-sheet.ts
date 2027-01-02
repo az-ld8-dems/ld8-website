@@ -1,12 +1,12 @@
-// Checks the volunteer spreadsheet (src/lib/volunteer-sheet.ts) with a made-up Google: that the row is added as it was typed, and that a
+// Checks the contact spreadsheet (src/lib/contact-sheet.ts) with a made-up Google: that the row is added as it was typed, and that a
 // failure says why without a name or an address.
 import assert from 'node:assert/strict';
-import { addRow, type GoogleBinding } from '../src/lib/volunteer-sheet.ts';
+import { addRow, type GoogleBinding } from '../src/lib/contact-sheet.ts';
 import { GOOGLE, sampleGoogle } from './lib/sample-google.ts';
 
 const { rows, binding } = sampleGoogle();
 const sheet = { google: binding, sheetId: GOOGLE.sheetId };
-const row = ['2026-12-26', 'Sample Visitor', 'visitor@example.com', '=1+1', 'Ticked the box'];
+const row = [46364.5, 'General question or comment', 'Sample', 'Visitor', 'visitor@example.com', '', '=1+1', 'No'];
 assert.equal(await addRow(row, sheet), null);
 assert.deepEqual(rows, [row]);
 
@@ -24,12 +24,12 @@ const problems = [
   await addRow(row, { ...sheet, google: failing(new TypeError('visitor@example.com')) }),
 ];
 assert.deepEqual(problems, [
-  'the GOOGLE_SHEETS binding or VOLUNTEER_SHEET_ID is missing',
-  'the GOOGLE_SHEETS binding or VOLUNTEER_SHEET_ID is missing',
+  'the GOOGLE_SHEETS binding or CONTACT_SHEET_ID is missing',
+  'the GOOGLE_SHEETS binding or CONTACT_SHEET_ID is missing',
   'Sheets answered 403 PERMISSION_DENIED',
   'could not ask Google (gcp_sample_denied)',
   'could not ask Google (Internal error)',
   'could not ask Google (TypeError)',
 ]);
 assert.equal(rows.length, 1);
-process.stdout.write('test-volunteer-sheet: ok\n');
+process.stdout.write('test-contact-sheet: ok\n');

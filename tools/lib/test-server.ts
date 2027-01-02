@@ -48,7 +48,7 @@ export async function startTestServer(): Promise<TestServer> {
     MAILCHIMP_API_KEY: MAILCHIMP.apiKey,
     MAILCHIMP_AUDIENCE_ID: MAILCHIMP.audienceId,
     GOOGLE_URL: `${feed.url}/google`,
-    VOLUNTEER_SHEET_ID: GOOGLE.sheetId,
+    CONTACT_SHEET_ID: GOOGLE.sheetId,
     TURNSTILE_URL: `${feed.url}/turnstile`,
     TURNSTILE_SITE_KEY: TURNSTILE.siteKey,
     TURNSTILE_SECRET_KEY: TURNSTILE.secretKey,

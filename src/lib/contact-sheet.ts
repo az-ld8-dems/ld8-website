@@ -1,6 +1,6 @@
-// Adds a row to the committee's volunteer spreadsheet in Google Sheets, for the contact form. The site acts as a Google "service account",
+// Adds a row to the committee's contact spreadsheet in Google Sheets, for the contact form. The site acts as a Google "service account",
 // a robot that can open only the files shared with it, and holds no key: Cloudflare proves to Google which Worker is asking, and adds the
-// sign-in to each request outside the Worker (GOOGLE_SHEETS in cloudflare.config.ts). Node's tests (tools/test-volunteer-sheet.ts) give it
+// sign-in to each request outside the Worker (GOOGLE_SHEETS in cloudflare.config.ts). Node's tests (tools/test-contact-sheet.ts) give it
 // a made-up one.
 // Signing in: https://developers.cloudflare.com/workers/configuration/federated-credentials/google-cloud/
 // Adding a row: https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/append
@@ -14,14 +14,17 @@ export interface GoogleBinding {
   fetch(url: string, init: RequestInit): Promise<Response>;
 }
 
-export interface VolunteerSheet {
+/** Text stays text. A number is how Sheets takes a date (sheetDateTime in format.ts). */
+export type Cell = string | number;
+
+export interface ContactSheet {
   google: GoogleBinding | undefined;
   sheetId: string | undefined;
 }
 
 /** Adds the cells as a new last row of the spreadsheet's first tab. null when it worked, or what went wrong, safe to log. */
-export async function addRow(cells: string[], { google, sheetId }: VolunteerSheet): Promise<string | null> {
-  if (!google || !sheetId) return 'the GOOGLE_SHEETS binding or VOLUNTEER_SHEET_ID is missing';
+export async function addRow(cells: Cell[], { google, sheetId }: ContactSheet): Promise<string | null> {
+  if (!google || !sheetId) return 'the GOOGLE_SHEETS binding or CONTACT_SHEET_ID is missing';
   // RAW: what a visitor typed is kept as text, never run as a formula.
   const query = new URLSearchParams({ valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' });
   const range = encodeURIComponent(`A:${String.fromCharCode(64 + cells.length)}`);
