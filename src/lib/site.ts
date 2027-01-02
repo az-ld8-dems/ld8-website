@@ -15,11 +15,11 @@ export const CONTACT_ADDRESS = 'azld8democrats@gmail.com';
 export const CONTACT_SENDER = 'website@azld8cures.com';
 
 /**
- * Whether the contact form (volunteers' messages included) and the newsletter signup show and accept anything. Off since December 27,
- * 2026, because of spam, until Cloudflare Turnstile's keys are set (README → Turnstile). While they're off,
- * their pages link to the events and the past newsletters.
+ * Whether the contact form (volunteers' messages included) and the newsletter signup show and accept anything. They were off for
+ * a few days from December 27, 2026, because of spam, until they had Cloudflare Turnstile (README → Turnstile). While they're off, their
+ * pages link to the events and the past newsletters.
  */
-export const FORMS_OPEN: boolean = false;
+export const FORMS_OPEN: boolean = true;
 
 /**
  * The committee's public Google Calendar, embedded on /events.
