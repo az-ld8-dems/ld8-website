@@ -54,6 +54,14 @@ const PC_NONE = 'This precinct has no Democratic PC yet';
 const PC_FULL = 'Every PC seat in this precinct is filled.';
 const CONTACT_PC = 'Contact your precinct’s PCs';
 
+// What the checks that post the contact form send.
+const FIELDS = {
+  topic: 'general',
+  firstName: 'Sample',
+  lastName: 'Visitor',
+  email: 'visitor@example.com',
+  message: 'A made-up message to keep.',
+};
 // What /contact and /newsletter say while the forms are off (FORMS_OPEN), when the checks of the forms themselves are skipped.
 const CONTACT_CLOSED = 'Our contact form is off for now';
 const NEWSLETTER_CLOSED = 'Newsletter signup is off for now';
@@ -564,7 +572,7 @@ try {
       where = `${path}: no token`;
       const answer = await fetch(`${base}${path}`, {
         method: 'POST',
-        body: new URLSearchParams({ name: 'Sample Visitor', email: 'visitor@example.com', message: 'A made-up message.' }),
+        body: new URLSearchParams(FIELDS),
         redirect: 'manual',
       });
       const html = await answer.text();
@@ -589,10 +597,12 @@ try {
     watch(form, () => where);
     where = 'contact: sent';
     await form.goto(`${base}/contact`);
-    await form.getByLabel(/Your name/).fill('Sample Visitor');
+    await form.getByLabel(/contacted about/).selectOption('Volunteering');
+    await form.getByLabel(/First name/).fill('Sample');
+    await form.getByLabel(/Last name/).fill('Visitor');
+    await form.getByLabel(/Phone number/).fill('602-555-0100');
     await form.getByLabel(/Email address/).fill('visitor@example.com');
     await form.getByLabel(/Message/).fill('A made-up message.');
-    await form.getByRole('checkbox', { name: 'Volunteer' }).check();
     await form.getByRole('checkbox', { name: 'Get the newsletter by email' }).check();
     await Promise.all([form.waitForURL('**/contact?sent&newsletter'), form.getByRole('button', { name: 'Send message' }).click()]);
     expect(where, await form.getByRole('heading', { level: 1, name: 'Message sent' }).isVisible(), 'no confirmation after sending');
@@ -613,7 +623,9 @@ try {
     const bad = await badCtx.newPage();
     watch(bad, () => where, [400]);
     await bad.goto(`${base}/contact`);
-    await bad.getByLabel(/Your name/).fill('Sample Visitor');
+    await bad.getByLabel(/contacted about/).selectOption('Volunteering');
+    await bad.getByLabel(/First name/).fill('Sample');
+    await bad.getByLabel(/Last name/).fill('Visitor');
     // Browsers accept an address with no dot in its domain; the server doesn't.
     await bad.getByLabel(/Email address/).fill('visitor@example');
     await bad.getByLabel(/Message/).fill('A made-up message to keep.');
@@ -623,12 +635,13 @@ try {
     ]);
     await bad.getByRole('heading', { name: 'Please check the form' }).waitFor();
     expect(where, (await bad.getByLabel(/Message/).inputValue()) === 'A made-up message to keep.', 'the message is not kept');
+    expect(where, (await bad.getByLabel(/contacted about/).inputValue()) === 'volunteer', 'the topic is not kept');
     expect(where, (await bad.getByLabel(/Email address/).getAttribute('aria-invalid')) === 'true', 'the email field is not marked');
     await check(bad, where);
     const crossSite = await fetch(`${base}/contact`, {
       method: 'POST',
       headers: { 'Sec-Fetch-Site': 'cross-site' },
-      body: new URLSearchParams({ name: 'Sample Visitor', email: 'visitor@example.com', message: 'A made-up message.' }),
+      body: new URLSearchParams(FIELDS),
     });
     expect(where, crossSite.status === 403, `a form posted from another site answers ${crossSite.status}, not 403`);
     await badCtx.close();
@@ -641,7 +654,7 @@ try {
       where = `${path}: closed`;
       const answer = await fetch(`${base}${path}`, {
         method: 'POST',
-        body: new URLSearchParams({ name: 'Sample Visitor', email: 'visitor@example.com', message: 'A made-up message.' }),
+        body: new URLSearchParams(FIELDS),
         redirect: 'manual',
       });
       const html = await answer.text();
@@ -684,13 +697,12 @@ try {
     // limit is always too many. The address is made up, so the messages sent above don't count.
     where = 'contact: too many';
     const visitor = { 'CF-Connecting-IP': '203.0.113.7' };
-    const fields = { name: 'Sample Visitor', email: 'visitor@example.com', message: 'A made-up message to keep.' };
     let status = 0;
     for (let i = 0; i < 62 && status !== 429; i++) {
       const answer = await fetch(`${base}/contact`, {
         method: 'POST',
         headers: visitor,
-        body: new URLSearchParams({ ...fields, [TOKEN_FIELD]: TURNSTILE.good }),
+        body: new URLSearchParams({ ...FIELDS, [TOKEN_FIELD]: TURNSTILE.good }),
         redirect: 'manual',
       });
       await answer.arrayBuffer();
@@ -702,9 +714,10 @@ try {
     const many = await manyCtx.newPage();
     watch(many, () => where, [429]);
     await many.goto(`${base}/contact?volunteer`);
-    await many.getByLabel(/Your name/).fill(fields.name);
-    await many.getByLabel(/Email address/).fill(fields.email);
-    await many.getByLabel(/Message/).fill(fields.message);
+    await many.getByLabel(/First name/).fill(FIELDS.firstName);
+    await many.getByLabel(/Last name/).fill(FIELDS.lastName);
+    await many.getByLabel(/Email address/).fill(FIELDS.email);
+    await many.getByLabel(/Message/).fill(FIELDS.message);
     const [refused] = await Promise.all([
       many.waitForResponse((r) => r.request().method() === 'POST'),
       many.getByRole('button', { name: 'Send message' }).click(),
@@ -712,8 +725,8 @@ try {
     // Unless a new minute began just now, which lets it through.
     if (refused.status() === 429) {
       await many.getByRole('heading', { name: 'Please wait a minute' }).waitFor();
-      expect(where, (await many.getByLabel(/Message/).inputValue()) === fields.message, 'the message is not kept');
-      expect(where, await many.getByRole('checkbox', { name: 'Volunteer' }).isChecked(), 'the ticked box is not kept');
+      expect(where, (await many.getByLabel(/Message/).inputValue()) === FIELDS.message, 'the message is not kept');
+      expect(where, (await many.getByLabel(/contacted about/).inputValue()) === 'volunteer', 'the topic the link chose is not kept');
       await check(many, where);
     }
     await manyCtx.close();

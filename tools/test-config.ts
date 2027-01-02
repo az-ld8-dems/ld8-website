@@ -14,12 +14,12 @@ for (const mode of ['production', 'test']) {
   );
 }
 
-// The Google project and service account behind the volunteer spreadsheet have to be real ones before a deploy.
+// The Google project and service account behind the contact spreadsheet have to be real ones before a deploy.
 const deployed = JSON.stringify(config({ mode: 'production', isPreview: false }).worker?.env);
 assert.match(deployed, /"workloadIdentityProvider"/);
 assert.ok(
   !deployed.match(/projects\/0+\/|not-set-yet/),
-  'fill in GOOGLE_PROJECT_NUMBER and GOOGLE_SERVICE_ACCOUNT in cloudflare.config.ts (README, Volunteer spreadsheet)',
+  'fill in GOOGLE_PROJECT_NUMBER and GOOGLE_SERVICE_ACCOUNT in cloudflare.config.ts (README, Contact spreadsheet)',
 );
 
 const source = readFileSync(new URL('../cloudflare.config.ts', import.meta.url), 'utf8');

@@ -1,7 +1,7 @@
 // Checks the date formatting in src/lib/format.ts: everything shows in Arizona time (the Worker runs in UTC), and a bare calendar date
 // never slips a day.
 import assert from 'node:assert/strict';
-import { eventTypeLabels, formatDate, formatEventTime, isoDate } from '../src/lib/format.ts';
+import { eventTypeLabels, formatDate, formatEventTime, isoDate, sheetDateTime } from '../src/lib/format.ts';
 
 // 02:00 UTC is 7 pm the evening before in Arizona (UTC-7, no daylight saving time, so summer and winter agree).
 assert.match(formatDate('2026-12-17T02:00:00Z', 'dateTimeFull'), /^Wednesday, December 16, 2026 at 7:00\sPM$/);
@@ -36,6 +36,9 @@ assert.equal(
   formatEventTime('2027-01-25T19:00:00.000Z', '2027-01-27T07:00:00.000Z', true),
   'Monday, January 25, 2027 – Tuesday, January 26, 2027',
 );
+
+// Google Sheets shows 46364.5 as December 8, 2026, 12:00 PM.
+assert.equal(sheetDateTime(new Date('2026-12-08T12:00:00-07:00')), 46364.5);
 
 assert.equal(eventTypeLabels['monthly-meeting'], 'Monthly meeting');
 console.log('test-format: ok');

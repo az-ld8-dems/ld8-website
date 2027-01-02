@@ -27,6 +27,11 @@ export function arizonaDay(value: string | Date) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(new Date(value));
 }
 
+/** An instant as Google Sheets counts dates: days since December 30, 1899, in Arizona time (always UTC-7). */
+export function sheetDateTime(value: Date): number {
+  return (value.getTime() / 3_600_000 - 7) / 24 + 25_569;
+}
+
 /**
  * When an event happens, in Arizona time: "Tuesday, January 12, 2027, 6:00 PM – 7:45 PM".
  * All-day events show the day (or days); an end on another day shows in full.

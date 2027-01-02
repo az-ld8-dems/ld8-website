@@ -1,8 +1,9 @@
 // Checks the contact form's sending (src/lib/contact.ts) with a made-up email binding: what's sent and to whom, what's refused, that
 // what was typed comes back after a failure, and that nothing logged holds any of it.
 import assert from 'node:assert/strict';
-import { type ContactServices, type EmailBinding, MAX_MESSAGE, sendContact } from '../src/lib/contact.ts';
+import { type ContactServices, type EmailBinding, MAX_MESSAGE, MAX_PHONE, sendContact } from '../src/lib/contact.ts';
 import { MAX_NAME, type RateLimiter, TRAP_FIELD, visitorKey } from '../src/lib/form.ts';
+import { sheetDateTime } from '../src/lib/format.ts';
 import { CONTACT_ADDRESS, CONTACT_SENDER } from '../src/lib/site.ts';
 import { TOKEN_FIELD } from '../src/lib/turnstile.ts';
 import { GOOGLE, sampleGoogle } from './lib/sample-google.ts';
@@ -43,7 +44,7 @@ const failing = (error: unknown): EmailBinding => ({
 });
 const using = (email: EmailBinding | undefined, more: Partial<ContactServices> = {}): ContactServices => ({
   email,
-  volunteers: { google: google.binding, sheetId: GOOGLE.sheetId },
+  sheet: { google: google.binding, sheetId: GOOGLE.sheetId },
   mailchimp: { apiKey: MAILCHIMP.apiKey, audienceId: MAILCHIMP.audienceId },
   turnstile: { secretKey: TURNSTILE.secretKey },
   visitorLimit: undefined,
@@ -51,7 +52,14 @@ const using = (email: EmailBinding | undefined, more: Partial<ContactServices> =
   ip: null,
   ...more,
 });
-const good = { name: 'Sample Visitor', email: 'visitor@example.com', message: 'A made-up message.\r\nSecond line.' };
+const good = {
+  topic: 'general',
+  firstName: 'Sample',
+  lastName: 'Visitor',
+  email: 'visitor@example.com',
+  phone: '(602) 555-0100',
+  message: 'A made-up message.\r\nSecond line.',
+};
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
   data.set(TOKEN_FIELD, TURNSTILE.good);
@@ -65,46 +73,49 @@ const [email] = outbox.splice(0);
 assert.ok(email);
 assert.equal(email.to, CONTACT_ADDRESS);
 assert.equal(email.from.email, CONTACT_SENDER);
-assert.deepEqual(email.replyTo, { email: good.email, name: good.name }, 'Reply answers the visitor');
-assert.equal(email.subject, 'Website message from Sample Visitor');
+assert.deepEqual(email.replyTo, { email: good.email, name: 'Sample Visitor' }, 'Reply answers the visitor');
+assert.equal(email.subject, 'Website message from Sample Visitor: General question or comment');
 assert.ok(email.text.startsWith('A made-up message.\nSecond line.\n'), 'the message, with plain line breaks');
 assert.ok(email.text.includes('Sample Visitor <visitor@example.com>'), 'who it is from, in the text too');
+assert.ok(email.text.includes('Phone: (602) 555-0100'));
+assert.ok(!email.text.includes('NOT added'));
 
 // A line break can't reach the headers.
-await sendContact(form({ ...good, name: 'Sample\r\nBcc: other@example.com' }), using(working));
+await sendContact(form({ ...good, lastName: 'Visitor\r\nBcc: other@example.com' }), using(working));
 const [folded] = outbox.splice(0);
-assert.equal(folded?.subject, 'Website message from Sample Bcc: other@example.com');
-assert.equal(folded?.replyTo.name, 'Sample Bcc: other@example.com');
+assert.equal(folded?.subject, 'Website message from Sample Visitor Bcc: other@example.com: General question or comment');
+assert.equal(folded?.replyTo.name, 'Sample Visitor Bcc: other@example.com');
 
-// ---- volunteers: a row in the spreadsheet, and the email says so
-assert.equal(google.rows.length, 0, 'an ordinary message is not in the spreadsheet');
-assert.deepEqual(await sendContact(form({ ...good, volunteer: 'yes' }), using(working)), { status: 'sent', confirm: false });
-const [ticked] = outbox.splice(0);
-assert.equal(ticked?.subject, 'Volunteer: website message from Sample Visitor');
-assert.ok(ticked?.text.includes('ticked the box. Added to the volunteer spreadsheet.'));
+// ---- the spreadsheet: a row for each message, in its columns' order
+google.rows.splice(0);
+const before = sheetDateTime(new Date());
+assert.deepEqual(await sendContact(form({ ...good, topic: 'volunteer', phone: '' }), using(working)), { status: 'sent', confirm: false });
+const [offer] = outbox.splice(0);
+assert.equal(offer?.subject, 'Website message from Sample Visitor: Volunteering');
+assert.ok(!offer?.text.includes('Phone:'), 'the phone number is optional');
 const [row] = google.rows.splice(0);
-assert.match(row?.[0] ?? '', /^\d{4}-\d{2}-\d{2}$/);
-assert.deepEqual(row?.slice(1), [good.name, good.email, 'A made-up message.\nSecond line.', 'Ticked the box']);
-await sendContact(form({ ...good, message: 'I could be VOLUNTEERING on weekends' }), using(working));
-assert.equal(google.rows.splice(0)[0]?.[4], 'Mentioned in the message');
-await sendContact(form({ ...good, volunteer: 'yes', email: 'not an address' }), using(working));
-await sendContact(form({ ...good, volunteer: 'yes', [TRAP_FIELD]: 'spam' }), using(working));
+const time = row?.[0];
+assert.ok(typeof time === 'number' && time >= before && time <= sheetDateTime(new Date()), 'the time, as a number');
+assert.deepEqual(row?.slice(1), ['Volunteering', 'Sample', 'Visitor', 'visitor@example.com', '', 'A made-up message.\nSecond line.', 'No']);
+await sendContact(form({ ...good, email: 'not an address' }), using(working));
+await sendContact(form({ ...good, [TRAP_FIELD]: 'spam' }), using(working));
 assert.equal(google.rows.length, 0, 'a form to fix, or a spam script, adds no row');
 
 // ---- the newsletter: asked to confirm
 assert.deepEqual(await sendContact(form({ ...good, newsletter: 'yes' }), using(working)), { status: 'sent', confirm: true });
-assert.deepEqual(mailchimp.contact(good.email), { status: 'pending' });
+assert.deepEqual(mailchimp.contact(good.email), { status: 'pending', merge_fields: { FNAME: 'Sample' } });
+assert.equal(google.rows.splice(0)[0]?.[7], 'Yes');
 
 // ---- when either fails, the message still goes, and says what to do by hand
 outbox.splice(0);
 globalThis.fetch = withTurnstile(async () => {
   throw new TypeError(good.email);
 });
-const noSheet = using(working, { volunteers: { google: google.binding, sheetId: 'another-sheet' } });
-assert.deepEqual(await sendContact(form({ ...good, volunteer: 'yes', newsletter: 'yes' }), noSheet), { status: 'sent', confirm: false });
+const noSheet = using(working, { sheet: { google: google.binding, sheetId: 'another-sheet' } });
+assert.deepEqual(await sendContact(form({ ...good, newsletter: 'yes' }), noSheet), { status: 'sent', confirm: false });
 globalThis.fetch = services;
 const [byHand] = outbox.splice(0);
-assert.ok(byHand?.text.includes('NOT added to the volunteer spreadsheet'));
+assert.ok(byHand?.text.includes('NOT added to the contact spreadsheet'));
 assert.ok(byHand?.text.includes('please add them in Mailchimp'));
 
 // ---- refused, and not sent
@@ -112,8 +123,14 @@ const refused = async (change: Record<string, string>) => {
   const result = await sendContact(form({ ...good, ...change }), using(working));
   return result.status === 'invalid' ? result.fields : result.status;
 };
-assert.deepEqual(await refused({ name: '  ' }), ['name']);
-assert.deepEqual(await refused({ name: 'x'.repeat(MAX_NAME + 1) }), ['name']);
+assert.deepEqual(await refused({ topic: '' }), ['topic']);
+assert.deepEqual(await refused({ topic: 'toString' }), ['topic'], 'only the listed topics');
+for (const name of ['firstName', 'lastName']) {
+  assert.deepEqual(await refused({ [name]: '  ' }), [name]);
+  assert.deepEqual(await refused({ [name]: 'x'.repeat(MAX_NAME + 1) }), [name]);
+}
+assert.deepEqual(await refused({ phone: '555-0100' }), ['phone'], 'no area code');
+assert.deepEqual(await refused({ phone: '6'.repeat(MAX_PHONE + 1) }), ['phone']);
 assert.deepEqual(await refused({ message: '\n' }), ['message']);
 assert.deepEqual(await refused({ message: 'x'.repeat(MAX_MESSAGE + 1) }), ['message']);
 for (const address of [
@@ -128,8 +145,8 @@ for (const address of [
   assert.deepEqual(await refused({ email: address }), ['email'], address);
 assert.deepEqual(await sendContact(new FormData(), using(working)), {
   status: 'invalid',
-  values: { name: '', email: '', message: '', volunteer: false, newsletter: false },
-  fields: ['name', 'email', 'message'],
+  values: { topic: '', firstName: '', lastName: '', email: '', phone: '', message: '', newsletter: false },
+  fields: ['topic', 'firstName', 'lastName', 'email', 'message'],
 });
 assert.equal(outbox.length, 0, 'nothing refused was sent');
 
@@ -140,7 +157,7 @@ assert.equal(outbox.length, 0);
 // ---- failures keep what was typed
 const kept = {
   status: 'error',
-  values: { ...good, message: 'A made-up message.\nSecond line.', volunteer: false, newsletter: false },
+  values: { ...good, message: 'A made-up message.\nSecond line.', newsletter: false },
 };
 const refusal = Object.assign(new Error(`could not send for ${good.email}`), { code: 'E_RECIPIENT_NOT_ALLOWED' });
 assert.deepEqual(await sendContact(form(good), using(failing(refusal))), kept);
@@ -150,8 +167,9 @@ assert.deepEqual(await sendContact(form(good), using(undefined)), kept, 'no bind
 
 // ---- Turnstile refuses, or can't be asked: nothing is sent or added, and it doesn't count toward the limits
 const uncounted: RateLimiter = { limit: async () => assert.fail('a form Turnstile refused counts toward the limits') };
-const everything = { ...good, volunteer: 'yes', newsletter: 'yes' };
-const ticks = { ...kept.values, volunteer: true, newsletter: true };
+google.rows.splice(0);
+const everything = { ...good, newsletter: 'yes' };
+const ticks = { ...kept.values, newsletter: true };
 for (const token of ['', TURNSTILE.used])
   assert.deepEqual(await sendContact(form({ ...everything, [TOKEN_FIELD]: token }), using(working, { formLimit: uncounted })), {
     status: 'unverified',

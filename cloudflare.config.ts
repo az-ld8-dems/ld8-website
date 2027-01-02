@@ -15,7 +15,7 @@ const testOnly = {
   TURNSTILE_URL: bindings.secret(),
 };
 
-// Google Sheets for the volunteer spreadsheet, without a key: Google trusts this Worker to act as this service account (README → Volunteer
+// Google Sheets for the contact spreadsheet, without a key: Google trusts this Worker to act as this service account (README → Contact
 // spreadsheet). Neither value is a secret. Cloudflare signs in only for the deployed Worker, so the tests use a made-up Google instead.
 const GOOGLE_PROJECT_NUMBER = '213712320762';
 const GOOGLE_SERVICE_ACCOUNT = 'website@ld8-website.iam.gserviceaccount.com';
@@ -65,8 +65,8 @@ export default defineConfig(({ mode }) => ({
       // count as one visitor on the venue's Wi-Fi. A namespace is any number not used by another limiter in the account.
       CONTACT_VISITOR_LIMIT: bindings.rateLimit({ namespace: '8001', simple: { limit: 30, period: 60 } }),
       CONTACT_FORM_LIMIT: bindings.rateLimit({ namespace: '8002', simple: { limit: 120, period: 60 } }),
-      // The ID of the volunteer spreadsheet (src/lib/volunteer-sheet.ts). Set outside this file, before deploying.
-      VOLUNTEER_SHEET_ID: bindings.secret(),
+      // The ID of the contact spreadsheet (src/lib/contact-sheet.ts). Set outside this file, before deploying.
+      CONTACT_SHEET_ID: bindings.secret(),
       // The newsletter form (src/lib/newsletter.ts): the Mailchimp API key, and the ID of the audience people are added to. Set outside
       // this file like the key above, and before deploying: a deploy stops when a declared secret has never been set.
       MAILCHIMP_API_KEY: bindings.secret(),

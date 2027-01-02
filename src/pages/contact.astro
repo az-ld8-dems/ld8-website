@@ -2,7 +2,7 @@
 /**
  * The contact form: a plain form this page answers itself, with Turnstile's check against spam, which needs JavaScript
  * (src/components/Turnstile.astro). A message is emailed to the committee's
- * inbox, and a volunteer's added to the committee's spreadsheet (src/lib/contact.ts); the site keeps neither. A sent message redirects to ?sent, so reloading the page doesn't send it again.
+ * inbox, and added to its spreadsheet (src/lib/contact.ts); the site itself keeps nothing. A sent message redirects to ?sent, so reloading the page doesn't send it again.
  * While FORMS_OPEN (src/lib/site.ts) is false, the page says so and points to the events, and posted messages are refused unread.
  */
 import { env } from 'cloudflare:workers';
@@ -10,11 +10,11 @@ import Turnstile from '../components/Turnstile.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { defaultLocale } from '../i18n/config';
 import { useTranslations } from '../i18n/utils';
-import { type ContactField, type ContactValues, MAX_MESSAGE, sendContact } from '../lib/contact';
+import { type ContactField, type ContactValues, MAX_MESSAGE, MAX_PHONE, sendContact, TOPICS } from '../lib/contact';
+import type { GoogleBinding } from '../lib/contact-sheet';
 import { MAX_EMAIL, MAX_NAME, TRAP_FIELD } from '../lib/form';
 import { precinctById } from '../lib/precinct-finder';
 import { FORMS_OPEN } from '../lib/site';
-import type { GoogleBinding } from '../lib/volunteer-sheet';
 
 const t = useTranslations(defaultLocale);
 // The smoke test's made-up Google, which only its build knows the address of.
@@ -23,12 +23,14 @@ const standIn = (url: string | undefined): GoogleBinding | undefined =>
 // From the precinct finder's "Contact your precinct's PCs" (?precinct=0014): the message starts by naming the precinct, so a
 // volunteer can pass it to its PCs. Anything that isn't an LD8 precinct code is ignored.
 const precinct = precinctById(Astro.url.searchParams.get('precinct') ?? undefined);
-// Links that ask for volunteers come with the box ticked (/contact?volunteer).
+// Links that ask for volunteers come with that topic chosen (/contact?volunteer).
 let values: ContactValues = {
-  name: '',
+  topic: precinct ? 'pc' : Astro.url.searchParams.has('volunteer') ? 'volunteer' : '',
+  firstName: '',
+  lastName: '',
   email: '',
+  phone: '',
   message: precinct ? `${t('contact.pcMessage')} ${precinct.number} (${precinct.name}).\n\n` : '',
-  volunteer: Astro.url.searchParams.has('volunteer'),
   newsletter: false,
 };
 let invalid: ContactField[] = [];
@@ -46,7 +48,7 @@ if (Astro.request.method === 'POST' && !FORMS_OPEN) {
   const form = await Astro.request.formData().catch(() => new FormData());
   const result = await sendContact(form, {
     email: env.CONTACT_EMAIL,
-    volunteers: { google: env.GOOGLE_SHEETS ?? standIn(env.GOOGLE_URL), sheetId: env.VOLUNTEER_SHEET_ID },
+    sheet: { google: env.GOOGLE_SHEETS ?? standIn(env.GOOGLE_URL), sheetId: env.CONTACT_SHEET_ID },
     mailchimp: { apiKey: env.MAILCHIMP_API_KEY, audienceId: env.MAILCHIMP_AUDIENCE_ID, url: env.MAILCHIMP_URL },
     turnstile: { secretKey: env.TURNSTILE_SECRET_KEY, url: env.TURNSTILE_URL },
     visitorLimit: env.CONTACT_VISITOR_LIMIT,
@@ -66,8 +68,11 @@ if (Astro.request.method === 'POST' && !FORMS_OPEN) {
 const sent = FORMS_OPEN && Astro.request.method === 'GET' && Astro.url.searchParams.has('sent');
 
 const fixes = {
-  name: t('contact.invalidName'),
+  topic: t('contact.invalidTopic'),
+  firstName: t('contact.invalidFirstName'),
+  lastName: t('contact.invalidLastName'),
   email: t('contact.invalidEmail'),
+  phone: t('contact.invalidPhone'),
   message: t('contact.invalidMessage'),
 } satisfies Record<ContactField, string>;
 const problems = {
@@ -129,18 +134,48 @@ const outcome = sent ? t('contact.sentTitle') : problemTitle;
 
         <form class="contact-form" method="post" action="/contact">
           <div class="field">
-            <label for="name">
-              {t('contact.name')} <span class="field__req">({t('contact.required')})</span>
+            <label for="topic">
+              {t('contact.topic')} <span class="field__req">({t('contact.required')})</span>
+            </label>
+            <select id="topic" name="topic" required aria-invalid={invalid.includes('topic') ? 'true' : undefined}>
+              <option value="">{t('contact.chooseTopic')}</option>
+              {Object.entries(TOPICS).map(([topic, words]) => (
+                <option value={topic} selected={topic === values.topic}>
+                  {words}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="firstName">
+              {t('contact.firstName')} <span class="field__req">({t('contact.required')})</span>
             </label>
             <input
-              id="name"
-              name="name"
+              id="firstName"
+              name="firstName"
               type="text"
-              autocomplete="name"
+              autocomplete="given-name"
               required
               maxlength={MAX_NAME}
-              value={values.name}
-              aria-invalid={invalid.includes('name') ? 'true' : undefined}
+              value={values.firstName}
+              aria-invalid={invalid.includes('firstName') ? 'true' : undefined}
+            />
+          </div>
+
+          <div class="field">
+            <label for="lastName">
+              {t('contact.lastName')} <span class="field__req">({t('contact.required')})</span>
+            </label>
+            <input
+              id="lastName"
+              name="lastName"
+              type="text"
+              autocomplete="family-name"
+              required
+              maxlength={MAX_NAME}
+              value={values.lastName}
+              aria-invalid={invalid.includes('lastName') ? 'true' : undefined}
             />
           </div>
 
@@ -163,6 +198,21 @@ const outcome = sent ? t('contact.sentTitle') : problemTitle;
           </div>
 
           <div class="field">
+            <label for="phone">
+              {t('contact.phone')} <span class="field__req">({t('contact.optional')})</span>
+            </label>
+            <input
+              id="phone"
+              name="phone"
+              type="tel"
+              autocomplete="tel"
+              maxlength={MAX_PHONE}
+              value={values.phone}
+              aria-invalid={invalid.includes('phone') ? 'true' : undefined}
+            />
+          </div>
+
+          <div class="field">
             <label for="message">
               {t('contact.message')} <span class="field__req">({t('contact.required')})</span>
             </label>
@@ -176,19 +226,15 @@ const outcome = sent ? t('contact.sentTitle') : problemTitle;
             >{values.message}</textarea>
           </div>
 
-          <fieldset class="contact-form__choices">
-            <legend>{t('contact.choices')}</legend>
-            <label class="choice">
-              <input type="checkbox" name="volunteer" value="yes" checked={values.volunteer} aria-describedby="volunteer-hint" />
-              {t('contact.volunteer')}
-            </label>
-            <p id="volunteer-hint" class="field__hint">{t('contact.volunteerHint')}</p>
+          <div>
             <label class="choice">
               <input type="checkbox" name="newsletter" value="yes" checked={values.newsletter} aria-describedby="newsletter-hint" />
               {t('contact.newsletter')}
             </label>
             <p id="newsletter-hint" class="field__hint">{t('newsletter.emailHint')}</p>
-          </fieldset>
+          </div>
+
+          <p class="field__hint">{t('contact.privacy')}</p>
 
           {/* For spam scripts, which fill in every field (src/lib/form.ts): never shown, read out or reached with the keyboard. */}
           <div hidden>
@@ -212,14 +258,5 @@ const outcome = sent ? t('contact.sentTitle') : problemTitle;
     display: grid;
     gap: var(--space-lg);
     max-width: var(--container-narrow);
-  }
-  .contact-form__choices {
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-  .contact-form__choices legend {
-    padding: 0;
-    font-weight: 600;
   }
 </style>
